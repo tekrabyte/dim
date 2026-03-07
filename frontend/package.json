@@ -56,7 +56,7 @@
     "zod": "^3.24.4"
   },
   "scripts": {
-    "start": "craco start",
+    "start": "php -S 0.0.0.0:3000 -t /app/cashflow /app/cashflow/router.php",
     "build": "craco build",
     "test": "craco test"
   },

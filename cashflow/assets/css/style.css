@@ -1,0 +1,754 @@
+/* ================================================
+   Cashflow Qyudimsum - Custom Styles
+   Theme: Spicy Red (#B91C1C)
+================================================ */
+
+/* --- Google Font & Root Variables --- */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+    --primary:        #B91C1C;
+    --primary-hover:  #991B1B;
+    --primary-light:  #FEE2E2;
+    --sidebar-from:   #991B1B;
+    --sidebar-to:     #7F1D1D;
+    --dark:           #1E293B;
+    --muted:          #64748B;
+    --bg:             #F1F5F9;
+    --surface:        #FFFFFF;
+    --border:         #E2E8F0;
+    --success:        #10B981;
+    --danger:         #EF4444;
+    --warning:        #F59E0B;
+    --info:           #3B82F6;
+    --sidebar-width:  260px;
+    --navbar-height:  64px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    background: var(--bg);
+    color: var(--dark);
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+}
+
+/* ---- APP WRAPPER ---- */
+.app-wrapper {
+    display: flex;
+    min-height: 100vh;
+}
+
+/* ================================================
+   SIDEBAR
+================================================ */
+.sidebar {
+    width: var(--sidebar-width);
+    background: linear-gradient(180deg, var(--sidebar-from) 0%, var(--sidebar-to) 100%);
+    min-height: 100vh;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.3s ease;
+    overflow-y: auto;
+    box-shadow: 4px 0 20px rgba(0,0,0,0.15);
+}
+
+.sidebar-header {
+    padding: 1.5rem 1.25rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.brand-icon {
+    width: 40px;
+    height: 40px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    color: #fff;
+}
+
+.brand-text {
+    display: flex;
+    flex-direction: column;
+}
+
+.brand-name {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.2;
+}
+
+.brand-sub {
+    font-size: 0.7rem;
+    color: rgba(255,255,255,0.7);
+    font-weight: 500;
+}
+
+.btn-close-sidebar {
+    background: none;
+    border: none;
+    color: rgba(255,255,255,0.7);
+    font-size: 1.1rem;
+    cursor: pointer;
+    padding: 0.25rem;
+}
+
+.sidebar-user {
+    padding: 1rem 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+
+.user-avatar {
+    width: 36px;
+    height: 36px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 1rem;
+}
+
+.user-name {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #fff;
+    display: block;
+    line-height: 1.3;
+}
+
+.user-role {
+    font-size: 0.7rem;
+    color: rgba(255,255,255,0.65);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.sidebar-nav {
+    flex: 1;
+    padding: 1rem 0.75rem;
+}
+
+.nav-section-label {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: rgba(255,255,255,0.45);
+    padding: 0 0.5rem;
+    margin-bottom: 0.4rem;
+    font-weight: 600;
+}
+
+.nav-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.65rem 0.75rem;
+    color: rgba(255,255,255,0.75);
+    text-decoration: none;
+    border-radius: 10px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    margin-bottom: 0.2rem;
+    transition: all 0.2s ease;
+}
+
+.nav-item i {
+    font-size: 1.05rem;
+    width: 20px;
+    text-align: center;
+}
+
+.nav-item:hover {
+    background: rgba(255,255,255,0.15);
+    color: #fff;
+    text-decoration: none;
+}
+
+.nav-item.active {
+    background: rgba(255,255,255,0.2);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+.sidebar-footer {
+    padding: 0.75rem;
+    border-top: 1px solid rgba(255,255,255,0.1);
+}
+
+.logout-btn {
+    color: rgba(255,255,255,0.6) !important;
+}
+
+.logout-btn:hover {
+    background: rgba(239,68,68,0.2) !important;
+    color: #fca5a5 !important;
+}
+
+/* ================================================
+   MAIN WRAPPER
+================================================ */
+.main-wrapper {
+    margin-left: var(--sidebar-width);
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    transition: margin-left 0.3s ease;
+}
+
+/* ================================================
+   TOP NAVBAR
+================================================ */
+.top-navbar {
+    background: var(--surface);
+    height: var(--navbar-height);
+    display: flex;
+    align-items: center;
+    padding: 0 1.5rem;
+    gap: 1rem;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 900;
+    box-shadow: 0 1px 8px rgba(0,0,0,0.05);
+}
+
+.btn-toggle-sidebar {
+    background: none;
+    border: none;
+    font-size: 1.4rem;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 0.25rem;
+    display: flex;
+    align-items: center;
+}
+
+.navbar-title {
+    flex: 1;
+}
+
+.page-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--dark);
+    margin: 0;
+}
+
+/* ================================================
+   PAGE CONTENT
+================================================ */
+.page-content {
+    padding: 1.5rem;
+    flex: 1;
+}
+
+/* ================================================
+   CARDS
+================================================ */
+.card {
+    border: 0;
+    border-radius: 14px;
+    box-shadow: 0 1px 10px rgba(0,0,0,0.06);
+    background: var(--surface);
+}
+
+.card-header {
+    background: transparent;
+    border-bottom: 1px solid var(--border);
+    padding: 1rem 1.25rem;
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.card-body {
+    padding: 1.25rem;
+}
+
+/* Summary Cards */
+.summary-card {
+    border-radius: 14px;
+    border: 0;
+    overflow: hidden;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.summary-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.1) !important;
+}
+
+.summary-card .card-body {
+    padding: 1.25rem;
+}
+
+.summary-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+}
+
+.summary-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    margin-bottom: 0.25rem;
+}
+
+.summary-value {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--dark);
+    line-height: 1.2;
+}
+
+.summary-sub {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-top: 0.25rem;
+}
+
+/* ================================================
+   BUTTONS
+================================================ */
+.btn-primary, .btn-danger {
+    background: var(--primary) !important;
+    border-color: var(--primary) !important;
+    color: #fff !important;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.875rem;
+    transition: all 0.2s ease;
+}
+
+.btn-primary:hover, .btn-danger:hover {
+    background: var(--primary-hover) !important;
+    border-color: var(--primary-hover) !important;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(185,28,28,0.3);
+}
+
+.btn-outline-primary, .btn-outline-danger {
+    color: var(--primary) !important;
+    border-color: var(--primary) !important;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.875rem;
+}
+
+.btn-outline-primary:hover, .btn-outline-danger:hover {
+    background: var(--primary) !important;
+    border-color: var(--primary) !important;
+    color: #fff !important;
+}
+
+.btn-success {
+    background: var(--success) !important;
+    border-color: var(--success) !important;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.875rem;
+}
+
+.btn-sm {
+    padding: 0.3rem 0.65rem;
+    font-size: 0.8rem;
+}
+
+/* ================================================
+   TABLE
+================================================ */
+.table {
+    font-size: 0.875rem;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.table thead th {
+    background: #F8FAFC;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    padding: 0.75rem 1rem;
+    border-bottom: 2px solid var(--border);
+}
+
+.table tbody td {
+    padding: 0.75rem 1rem;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--border);
+    color: var(--dark);
+}
+
+.table-hover tbody tr:hover {
+    background: #FFF5F5;
+}
+
+/* ================================================
+   BADGES
+================================================ */
+.badge {
+    font-size: 0.72rem;
+    font-weight: 600;
+    border-radius: 6px;
+    padding: 0.3em 0.6em;
+}
+
+.badge-income {
+    background: #D1FAE5;
+    color: #065F46;
+}
+
+.badge-expense {
+    background: #FEE2E2;
+    color: #991B1B;
+}
+
+/* ================================================
+   FORMS
+================================================ */
+.form-control, .form-select {
+    border-radius: 8px;
+    border-color: var(--border);
+    font-size: 0.875rem;
+    padding: 0.55rem 0.8rem;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.form-control:focus, .form-select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(185,28,28,0.1);
+}
+
+.form-label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 0.35rem;
+}
+
+/* ================================================
+   MODAL
+================================================ */
+.modal-content {
+    border-radius: 16px;
+    border: 0;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+}
+
+.modal-header {
+    border-bottom: 1px solid var(--border);
+    padding: 1.25rem 1.5rem;
+}
+
+.modal-title {
+    font-weight: 700;
+    font-size: 1rem;
+}
+
+.modal-footer {
+    border-top: 1px solid var(--border);
+    padding: 1rem 1.5rem;
+}
+
+/* ================================================
+   NOTA / RECEIPT
+================================================ */
+.nota-container {
+    max-width: 320px;
+    margin: 0 auto;
+    font-family: 'Courier New', monospace;
+    font-size: 0.85rem;
+    background: #fff;
+    padding: 1.5rem;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+}
+
+.nota-header {
+    text-align: center;
+    border-bottom: 2px dashed #999;
+    padding-bottom: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.nota-header h4 {
+    font-size: 1rem;
+    font-weight: 700;
+    margin: 0;
+    font-family: 'Courier New', monospace;
+}
+
+.nota-table {
+    width: 100%;
+    font-size: 0.8rem;
+}
+
+.nota-table td {
+    padding: 0.2rem 0;
+}
+
+.nota-total {
+    border-top: 2px dashed #999;
+    padding-top: 0.5rem;
+    margin-top: 0.5rem;
+    font-weight: 700;
+}
+
+.nota-footer {
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-top: 0.75rem;
+    border-top: 1px dashed #ccc;
+    padding-top: 0.5rem;
+}
+
+/* ================================================
+   RESPONSIVE - MOBILE
+================================================ */
+.sidebar-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 999;
+    display: none;
+}
+
+.sidebar-overlay.show {
+    display: block;
+}
+
+@media (max-width: 991.98px) {
+    .sidebar {
+        transform: translateX(-100%);
+    }
+    .sidebar.open {
+        transform: translateX(0);
+    }
+    .main-wrapper {
+        margin-left: 0;
+    }
+}
+
+/* ================================================
+   LOGIN PAGE
+================================================ */
+.login-page {
+    min-height: 100vh;
+    display: flex;
+    align-items: stretch;
+}
+
+.login-left {
+    flex: 1;
+    background: linear-gradient(135deg, var(--sidebar-from) 0%, #450A0A 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    position: relative;
+    overflow: hidden;
+}
+
+.login-left::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: url('https://images.pexels.com/photos/7745368/pexels-photo-7745368.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940') center/cover;
+    opacity: 0.15;
+}
+
+.login-brand {
+    position: relative;
+    text-align: center;
+    color: #fff;
+}
+
+.login-brand .logo-icon {
+    width: 80px;
+    height: 80px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.5rem;
+    margin: 0 auto 1rem;
+}
+
+.login-brand h1 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+}
+
+.login-brand p {
+    font-size: 0.9rem;
+    opacity: 0.75;
+}
+
+.login-right {
+    width: 420px;
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+}
+
+.login-form-wrap {
+    width: 100%;
+    max-width: 360px;
+}
+
+.login-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--dark);
+    margin-bottom: 0.25rem;
+}
+
+.login-subtitle {
+    font-size: 0.875rem;
+    color: var(--muted);
+    margin-bottom: 1.75rem;
+}
+
+/* ================================================
+   FILTERS
+================================================ */
+.filter-bar {
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 1px 8px rgba(0,0,0,0.05);
+}
+
+/* ================================================
+   CHART CONTAINERS
+================================================ */
+.chart-container {
+    position: relative;
+    height: 260px;
+}
+
+/* ================================================
+   STATUS BADGES
+================================================ */
+.status-active {
+    background: #D1FAE5;
+    color: #065F46;
+    padding: 0.25em 0.6em;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+.status-inactive {
+    background: #F1F5F9;
+    color: var(--muted);
+    padding: 0.25em 0.6em;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+/* ================================================
+   PRINT STYLES
+================================================ */
+@media print {
+    .sidebar, .top-navbar, .no-print {
+        display: none !important;
+    }
+    .main-wrapper {
+        margin-left: 0 !important;
+    }
+    .nota-container {
+        border: none;
+        box-shadow: none;
+        max-width: 100%;
+    }
+    body {
+        background: #fff;
+    }
+}
+
+/* ================================================
+   ANIMATIONS
+================================================ */
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(15px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.page-content > * {
+    animation: fadeInUp 0.3s ease both;
+}
+
+/* ================================================
+   SCROLLBAR
+================================================ */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+/* Divider lines */
+hr { border-color: var(--border); opacity: 1; }
+
+/* ================================================
+   EMPTY STATE
+================================================ */
+.empty-state {
+    text-align: center;
+    padding: 3rem 1rem;
+    color: var(--muted);
+}
+
+.empty-state i {
+    font-size: 3rem;
+    opacity: 0.3;
+    margin-bottom: 0.75rem;
+    display: block;
+}
+
+.empty-state p {
+    font-size: 0.9rem;
+    margin: 0;
+}
