@@ -1,0 +1,124 @@
+{
+  "brand": {
+    "name": "Cashflow Qyudimsum",
+    "theme": "Spicy Red & Crisp White",
+    "identity": "Modern, appetizing, and efficient financial management for a dimsum business.",
+    "language": "id-ID"
+  },
+  "tech_stack": {
+    "backend": "PHP Native (No Frameworks)",
+    "database": "MySQL",
+    "frontend_framework": "Bootstrap 5.3 (CDN)",
+    "icons": "Bootstrap Icons 1.11 (CDN)",
+    "charts": "Chart.js 4.4 (CDN)",
+    "fonts": "Google Fonts (Plus Jakarta Sans)"
+  },
+  "colors": {
+    "primary": "#B91C1C",
+    "primary_hover": "#991B1B",
+    "secondary": "#64748B",
+    "success": "#10B981",
+    "danger": "#EF4444",
+    "warning": "#F59E0B",
+    "info": "#3B82F6",
+    "dark": "#1E293B",
+    "light": "#F8FAFC",
+    "background": "#F1F5F9",
+    "surface": "#FFFFFF",
+    "border": "#E2E8F0",
+    "sidebar_gradient": "linear-gradient(180deg, #991B1B 0%, #7F1D1D 100%)"
+  },
+  "typography": {
+    "font_family": "'Plus Jakarta Sans', sans-serif",
+    "headings": {
+      "weight": "700",
+      "color": "#1E293B"
+    },
+    "body": {
+      "weight": "400",
+      "color": "#475569"
+    },
+    "monospace": "'JetBrains Mono', monospace"
+  },
+  "layout": {
+    "container": "container-fluid",
+    "spacing": {
+      "section_gap": "mb-4",
+      "card_padding": "p-4"
+    },
+    "sidebar_width": "250px",
+    "z_index": {
+      "sidebar": 1000,
+      "navbar": 900
+    }
+  },
+  "components": {
+    "card": {
+      "classes": "card border-0 shadow-sm rounded-4",
+      "header_classes": "card-header bg-white border-0 pt-4 pb-0 fw-bold fs-5"
+    },
+    "button": {
+      "primary": "btn btn-danger",
+      "secondary": "btn btn-outline-secondary",
+      "success": "btn btn-success text-white",
+      "icon_only": "btn btn-light rounded-circle p-2"
+    },
+    "table": {
+      "classes": "table table-hover align-middle",
+      "header_classes": "table-light fw-semibold text-secondary"
+    },
+    "input": {
+      "classes": "form-control shadow-none border-secondary-subtle focus-ring focus-ring-danger",
+      "label_classes": "form-label fw-medium text-secondary small"
+    },
+    "modal": {
+      "classes": "modal-dialog-centered",
+      "content_classes": "rounded-4 border-0 shadow-lg"
+    }
+  },
+  "assets": {
+    "cdn_links": {
+      "bootstrap_css": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css",
+      "bootstrap_js": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js",
+      "bootstrap_icons": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css",
+      "chart_js": "https://cdn.jsdelivr.net/npm/chart.js",
+      "google_fonts": "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    },
+    "images": {
+      "login_bg": "https://images.pexels.com/photos/7745368/pexels-photo-7745368.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "dashboard_hero": "https://images.pexels.com/photos/8093955/pexels-photo-8093955.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "logo_placeholder": "https://via.placeholder.com/150x50/B91C1C/FFFFFF?text=QyuDimsum"
+    }
+  },
+  "file_structure": {
+    "root": "/app",
+    "structure": [
+      "/app/index.php (Router/Login)",
+      "/app/dashboard.php",
+      "/app/transactions.php",
+      "/app/outlets.php",
+      "/app/products.php",
+      "/app/users.php",
+      "/app/logout.php",
+      "/app/db.php (Database Connection)",
+      "/app/includes/header.php (Navbar)",
+      "/app/includes/sidebar.php (Navigation)",
+      "/app/includes/footer.php",
+      "/app/actions/ (Form Processors - e.g., add_transaction.php)",
+      "/app/assets/css/style.css (Custom Styles)",
+      "/app/assets/js/script.js (Chart Logic, Custom JS)"
+    ]
+  },
+  "implementation_rules": [
+    "Use 'include' for header, sidebar, and footer to maintain DRY code.",
+    "Use PHP Sessions for authentication checks on every page.",
+    "Use PDO for all database interactions to prevent SQL injection.",
+    "Format currency using 'Rp ' + number_format($value, 0, ',', '.')",
+    "Translate all UI text to Indonesian (e.g., 'Dashboard' -> 'Dasbor', 'Logout' -> 'Keluar').",
+    "Ensure the sidebar is responsive (collapsible on mobile) using Bootstrap offcanvas or collapse.",
+    "Do NOT use 'composer' or 'npm'. All libraries must be loaded via CDN.",
+    "Use the 'Spicy Red' theme consistently but do not overuse it. Use it for Primary Actions and Active States.",
+    "For the 'Nota' (Receipt), create a print-friendly view using @media print CSS.",
+    "Ensure 'data-testid' attributes are added to inputs and buttons for testing."
+  ]
+}
