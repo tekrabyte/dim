@@ -462,7 +462,7 @@ body {
 }
 
 /* ================================================
-   MODAL — with proper scrollable fix
+   MODAL — reliable scroll on mobile + desktop
 ================================================ */
 .modal-content {
     border-radius: 16px;
@@ -470,20 +470,41 @@ body {
     box-shadow: 0 20px 60px rgba(0,0,0,0.15);
 }
 
-/* Fix: scrollable modal must have constrained height */
+/*
+ * Key fixes for scrollable modal (mobile + desktop):
+ *   1. Use dvh (dynamic viewport height) — handles mobile browser chrome/toolbar
+ *   2. flex column on .modal-content
+ *   3. min-height:0 on .modal-body — CRITICAL for flexbox shrink + overflow scroll
+ *   4. -webkit-overflow-scrolling: touch for iOS momentum
+ */
 .modal-dialog-scrollable {
-    max-height: calc(100% - 2rem);
-}
-.modal-dialog-scrollable.modal-dialog-centered {
-    height: calc(100% - 2rem);
+    max-height: calc(100dvh - 1rem);
+    margin-top: 0.5rem;
+    margin-bottom: 0.5rem;
 }
 .modal-dialog-scrollable .modal-content {
     max-height: 100%;
     overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+.modal-dialog-scrollable .modal-header,
+.modal-dialog-scrollable .modal-footer {
+    flex-shrink: 0;
 }
 .modal-dialog-scrollable .modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
+    overscroll-behavior-y: contain;
     -webkit-overflow-scrolling: touch;
+}
+/* On small screens remove vertical centering to avoid height conflict */
+@media (max-width: 575.98px) {
+    .modal-dialog-scrollable.modal-dialog-centered {
+        align-items: flex-start;
+        height: auto;
+    }
 }
 
 .modal-header {
@@ -517,6 +538,7 @@ body {
     gap: 0.4rem;
 }
 .fee-preview-box.flat { background:#EFF6FF; border-color:#93C5FD; color:#1E3A8A; }
+
 
 /* ================================================
    NOTA / RECEIPT

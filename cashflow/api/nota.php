@@ -7,7 +7,7 @@ $id = (int)($_GET['id'] ?? 0);
 if (!$id) { echo '<p class="text-danger text-center">ID tidak valid</p>'; exit; }
 
 $db = getDB();
-$txQ = $db->prepare("SELECT t.*, o.name AS outlet_name, pm.name AS payment_name FROM transactions t
+$txQ = $db->prepare("SELECT t.*, o.name AS outlet_name, pm.name AS payment_name, pm.fee_type, pm.fee_value FROM transactions t
     LEFT JOIN outlets o ON o.id = t.outlet_id
     LEFT JOIN payment_methods pm ON pm.id = t.payment_method_id
     WHERE t.id=?");
@@ -85,8 +85,25 @@ if (empty($items)) $grandTotal = $tx['amount'];
     <div class="nota-total" style="margin-top:8px;padding-top:8px;border-top:2px dashed #999;">
         <table style="width:100%;font-size:0.85rem;">
             <tr>
-                <td style="font-weight:700;">TOTAL</td>
-                <td style="text-align:right;font-weight:700;font-size:1rem;"><?= formatRupiah($grandTotal) ?></td>
+                <td>Subtotal</td>
+                <td style="text-align:right;"><?= formatRupiah($grandTotal) ?></td>
+            </tr>
+            <?php if ($tx['fee_amount'] > 0): ?>
+            <tr>
+                <td style="color:#666;">
+                    Fee <?= sanitize($tx['payment_name'] ?? '') ?>
+                    <?php if ($tx['fee_type'] === 'percentage' && $tx['fee_value'] > 0): ?>
+                    <small>(<?= number_format($tx['fee_value'],2) ?>%)</small>
+                    <?php endif; ?>
+                </td>
+                <td style="text-align:right;color:#DC2626;"><?= formatRupiah($tx['fee_amount']) ?></td>
+            </tr>
+            <?php endif; ?>
+            <tr style="border-top:1px solid #ddd;">
+                <td style="font-weight:700;padding-top:4px;">TOTAL</td>
+                <td style="text-align:right;font-weight:700;font-size:1rem;padding-top:4px;">
+                    <?= formatRupiah($grandTotal + (float)$tx['fee_amount']) ?>
+                </td>
             </tr>
         </table>
     </div>

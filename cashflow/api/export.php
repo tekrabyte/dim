@@ -8,7 +8,19 @@ requireLogin();
 
 $format    = $_GET['format'] ?? 'csv';
 $filter    = $_GET['filter'] ?? 'monthly';
-[$dateFrom, $dateTo] = getDateRange($filter);
+$customFrom = trim($_GET['date_from'] ?? '');
+$customTo   = trim($_GET['date_to']   ?? '');
+
+if ($filter === 'custom' && $customFrom && $customTo) {
+    $dateFrom = $customFrom;
+    $dateTo   = $customTo;
+} elseif ($customFrom && $customTo) {
+    // direct date_from/date_to override regardless of filter
+    $dateFrom = $customFrom;
+    $dateTo   = $customTo;
+} else {
+    [$dateFrom, $dateTo] = getDateRange($filter);
+}
 $outletId  = (int)($_GET['outlet'] ?? 0);
 $pmFilter  = (int)($_GET['pm'] ?? 0);
 $typeFilter = $_GET['type'] ?? '';
@@ -28,7 +40,7 @@ $where = implode(' AND ', $conds);
 
 $q = $db->prepare("
     SELECT t.id, t.transaction_date, t.transaction_time, t.title, t.type,
-           t.amount, c.name AS category, pm.name AS payment_method,
+           t.amount, t.fee_amount, c.name AS category, pm.name AS payment_method,
            o.name AS outlet, t.description, t.note
     FROM transactions t
     LEFT JOIN categories c      ON c.id  = t.category_id
@@ -52,18 +64,22 @@ if ($format === 'csv') {
     echo "\xEF\xBB\xBF";
 
     $out = fopen('php://output', 'w');
-    fputcsv($out, ['No','Tanggal','Waktu','Keterangan','Jenis','Jumlah (Rp)','Kategori','Metode Pembayaran','Outlet','Deskripsi','Catatan'], ';');
+    fputcsv($out, ['No','Tanggal','Waktu','Keterangan','Jenis','Jumlah (Rp)','Fee (Rp)','Neto (Rp)','Kategori','Metode Pembayaran','Outlet','Deskripsi','Catatan'], ';');
 
     $totalIncome  = 0;
     $totalExpense = 0;
+    $totalFee     = 0;
     foreach ($rows as $i => $row) {
+        $neto = (float)$row['amount'] + (float)$row['fee_amount'];
         fputcsv($out, [
             $i + 1,
             $row['transaction_date'],
             substr($row['transaction_time'], 0, 5),
             $row['title'],
             $row['type'] === 'income' ? 'Pemasukan' : 'Pengeluaran',
-            number_format($row['amount'], 0, ',', ''),
+            number_format($row['amount'],      0, ',', ''),
+            number_format($row['fee_amount'],  0, ',', ''),
+            number_format($neto,               0, ',', ''),
             $row['category']        ?? '-',
             $row['payment_method']  ?? '-',
             $row['outlet']          ?? '-',
@@ -72,13 +88,14 @@ if ($format === 'csv') {
         ], ';');
         if ($row['type'] === 'income') $totalIncome  += $row['amount'];
         else                           $totalExpense += $row['amount'];
+        $totalFee += $row['fee_amount'];
     }
 
-    // Summary rows
     fputcsv($out, [], ';');
-    fputcsv($out, ['','','','','Total Pemasukan', number_format($totalIncome,0,',',''), '', '', '', '', ''], ';');
-    fputcsv($out, ['','','','','Total Pengeluaran', number_format($totalExpense,0,',',''), '', '', '', '', ''], ';');
-    fputcsv($out, ['','','','','Saldo Bersih', number_format($totalIncome - $totalExpense,0,',',''), '', '', '', '', ''], ';');
+    fputcsv($out, ['','','','','Total Pemasukan', number_format($totalIncome,0,',',''), '', '', '', '', '', '', ''], ';');
+    fputcsv($out, ['','','','','Total Pengeluaran', number_format($totalExpense,0,',',''), '', '', '', '', '', '', ''], ';');
+    fputcsv($out, ['','','','','Total Fee', '', number_format($totalFee,0,',',''), '', '', '', '', '', ''], ';');
+    fputcsv($out, ['','','','','Saldo Bersih', number_format($totalIncome - $totalExpense,0,',',''), '', '', '', '', '', '', ''], ';');
     fclose($out);
     exit;
 }
@@ -180,6 +197,7 @@ $netBalance   = $totalIncome - $totalExpense;
                 <th>Metode</th>
                 <th>Outlet</th>
                 <th style="text-align:right">Jumlah (Rp)</th>
+                <th style="text-align:right">Fee (Rp)</th>
             </tr>
         </thead>
         <tbody>
@@ -197,6 +215,9 @@ $netBalance   = $totalIncome - $totalExpense;
             <td><?= htmlspecialchars($row['outlet'] ?? '-') ?></td>
             <td class="<?= $row['type']==='income' ? 'amount-income' : 'amount-expense' ?>">
                 <?= $row['type']==='income' ? '+' : '-' ?>Rp <?= number_format($row['amount'],0,',','.') ?>
+            </td>
+            <td style="text-align:right;color:#92400E;">
+                <?= $row['fee_amount'] > 0 ? 'Rp '.number_format($row['fee_amount'],0,',','.') : '-' ?>
             </td>
         </tr>
         <?php endforeach; ?>

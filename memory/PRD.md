@@ -45,12 +45,13 @@ Membangun aplikasi manajemen arus kas standalone berbasis PHP Native + MySQL unt
 - Table: Fee badge (yellow for %, blue for flat, gray for none)
 - Hint text for each fee type
 
-### 2026-03-07: Modal Scroll + Auto-fill + Fee Preview + Export
-- Fixed modal scroll: Bootstrap CSS fix with `max-height: 100%` on `.modal-dialog-scrollable`
-- Amount auto-fill: `oninput` events on qty/price inputs → `calcTotal()` updates Jumlah (Rp) in real time
-- Fee preview box: Yellow info box below Jumlah field shows calculated fee (e.g. "Fee 0.7% → Rp 3.500 (dari Rp 500.000)")
-- Export CSV: Downloads UTF-8 BOM CSV (Excel compatible) with summary rows
-- Export PDF: Opens print-friendly HTML in new tab with summary cards + styled table → Print/Save as PDF
+### 2026-03-07: Modal Scroll + Fee Column + Custom Date Export
+- **Modal scroll**: CSS fix dengan `dvh`, `min-height:0` (flexbox critical), `overscroll-behavior-y`, `-webkit-overflow-scrolling:touch` — bekerja di mobile + desktop
+- **`fee_amount` column** di tabel transactions — disimpan ke DB saat transaksi dibuat/diedit
+- **Fee otomatis** terhitung + tersimpan sebagai `fee_amount` (hidden input diupdate oleh `updateFeePreview()`)
+- **Nota** menampilkan Subtotal → Fee (% info) → TOTAL (subtotal + fee)
+- **Custom date range** filter: tombol "Kustom" → tampilkan date picker Dari-Sampai + Terapkan
+- **Export CSV/PDF** menggunakan `date_from`/`date_to` custom + kolom Fee (Rp) di CSV & PDF
 
 ## Default Credentials
 - Admin: admin / admin123

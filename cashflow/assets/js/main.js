@@ -145,6 +145,8 @@ function updateFeePreview() {
 
     if (!pmId || !data || data.fee_type === 'none' || data.fee_value <= 0) {
         box.style.display = 'none';
+        const feeInput = document.getElementById('feeAmountInput');
+        if (feeInput) feeInput.value = '0';
         return;
     }
 
@@ -165,6 +167,10 @@ function updateFeePreview() {
     box.className = 'fee-preview-box ' + cls;
     box.innerHTML = `<i class="bi bi-info-circle-fill"></i> ${feeText}`;
     box.style.display = 'flex';
+
+    // Store computed fee amount in hidden input
+    const feeInput = document.getElementById('feeAmountInput');
+    if (feeInput) feeInput.value = feeAmount.toFixed(2);
 }
 
 // Attach fee preview listeners after DOM ready

@@ -10,6 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $title       = trim($_POST['title'] ?? '');
         $type        = in_array($_POST['type'] ?? '', ['income','expense']) ? $_POST['type'] : 'income';
         $amount      = (float)($_POST['amount'] ?? 0);
+        $feeAmount   = (float)($_POST['fee_amount'] ?? 0);
         $categoryId  = (int)($_POST['category_id'] ?? 0) ?: null;
         $pmId        = (int)($_POST['payment_method_id'] ?? 0) ?: null;
         $outletId    = (int)($_POST['outlet_id'] ?? 0) ?: null;
@@ -27,14 +28,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if ($action === 'add') {
-                $stmt = $db->prepare("INSERT INTO transactions (title,type,amount,category_id,payment_method_id,outlet_id,description,note,image_url,transaction_date,transaction_time,created_by)
-                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
-                $stmt->execute([$title,$type,$amount,$categoryId,$pmId,$outletId,$description,$note,$imageUrl,$txDate,$txTime,$_SESSION['user_id']]);
+                $stmt = $db->prepare("INSERT INTO transactions (title,type,amount,fee_amount,category_id,payment_method_id,outlet_id,description,note,image_url,transaction_date,transaction_time,created_by)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)");
+                $stmt->execute([$title,$type,$amount,$feeAmount,$categoryId,$pmId,$outletId,$description,$note,$imageUrl,$txDate,$txTime,$_SESSION['user_id']]);
                 $txId = $db->lastInsertId();
             } else {
                 $txId = (int)($_POST['id'] ?? 0);
-                $stmt = $db->prepare("UPDATE transactions SET title=?,type=?,amount=?,category_id=?,payment_method_id=?,outlet_id=?,description=?,note=?,transaction_date=?,transaction_time=? WHERE id=?");
-                $stmt->execute([$title,$type,$amount,$categoryId,$pmId,$outletId,$description,$note,$txDate,$txTime,$txId]);
+                $stmt = $db->prepare("UPDATE transactions SET title=?,type=?,amount=?,fee_amount=?,category_id=?,payment_method_id=?,outlet_id=?,description=?,note=?,transaction_date=?,transaction_time=? WHERE id=?");
+                $stmt->execute([$title,$type,$amount,$feeAmount,$categoryId,$pmId,$outletId,$description,$note,$txDate,$txTime,$txId]);
                 if ($imageUrl) {
                     $db->prepare("UPDATE transactions SET image_url=? WHERE id=?")->execute([$imageUrl, $txId]);
                 }
@@ -80,8 +81,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // Filters
 $filter   = $_GET['filter'] ?? 'monthly';
-[$dateFrom, $dateTo] = getDateRange($filter);
-$outletId = (int)($_GET['outlet'] ?? 0);
+$customFrom = trim($_GET['date_from'] ?? '');
+$customTo   = trim($_GET['date_to']   ?? '');
+
+if ($filter === 'custom' && $customFrom && $customTo) {
+    $dateFrom = $customFrom;
+    $dateTo   = $customTo;
+} else {
+    [$dateFrom, $dateTo] = getDateRange($filter);
+    if ($filter === 'custom') $filter = 'monthly'; // fallback
+}
+$outletId  = (int)($_GET['outlet'] ?? 0);
 $pmFilter = (int)($_GET['pm'] ?? 0);
 $typeFilter = $_GET['type'] ?? '';
 $search = trim($_GET['search'] ?? '');
@@ -166,24 +176,52 @@ include __DIR__ . '/../includes/sidebar.php';
 
 <!-- Filter Bar -->
 <div class="filter-bar no-print">
-    <form method="GET" action="?" class="row g-2 align-items-center">
+    <form method="GET" action="?" id="filterForm" class="row g-2 align-items-center">
         <input type="hidden" name="p" value="transactions">
         <div class="col-auto">
-            <div class="d-flex gap-1" data-testid="filter-type-group">
+            <div class="d-flex gap-1 flex-wrap" data-testid="filter-type-group">
                 <?php foreach ([''=>'Semua','income'=>'Pemasukan','expense'=>'Pengeluaran'] as $k=>$v): ?>
-                <a href="?p=transactions&filter=<?= $filter ?>&outlet=<?= $outletId ?>&type=<?= $k ?>"
+                <a href="?p=transactions&filter=<?= $filter ?>&date_from=<?= urlencode($customFrom) ?>&date_to=<?= urlencode($customTo) ?>&outlet=<?= $outletId ?>&type=<?= $k ?>"
                     class="btn btn-sm <?= $typeFilter===$k ? 'btn-danger' : 'btn-outline-secondary' ?>"
                     data-testid="filter-type-<?= $k ?: 'all' ?>"><?= $v ?></a>
                 <?php endforeach; ?>
             </div>
         </div>
-        <div class="col-auto d-flex gap-1">
+        <div class="col-auto d-flex gap-1 flex-wrap">
             <?php foreach (['daily'=>'Harian','weekly'=>'Mingguan','monthly'=>'Bulanan'] as $k=>$v): ?>
             <a href="?p=transactions&filter=<?= $k ?>&outlet=<?= $outletId ?>&type=<?= $typeFilter ?>"
-                class="btn btn-sm <?= $filter===$k ? 'btn-danger' : 'btn-outline-secondary' ?>"
+                class="btn btn-sm <?= ($filter===$k && $filter!=='custom') ? 'btn-danger' : 'btn-outline-secondary' ?>"
                 data-testid="filter-period-<?= $k ?>"><?= $v ?></a>
             <?php endforeach; ?>
+            <button type="button"
+                class="btn btn-sm <?= $filter==='custom' ? 'btn-danger' : 'btn-outline-secondary' ?>"
+                onclick="toggleCustomDate()" data-testid="filter-period-custom">
+                <i class="bi bi-calendar-range me-1"></i>Kustom
+            </button>
         </div>
+
+        <!-- Custom Date Range (hidden by default) -->
+        <div class="col-12" id="customDateRow" style="display:<?= $filter==='custom' ? 'block' : 'none' ?>">
+            <div class="d-flex gap-2 align-items-center flex-wrap">
+                <input type="hidden" name="filter" id="filterInput" value="<?= sanitize($filter) ?>">
+                <div class="d-flex align-items-center gap-2">
+                    <label class="small fw-semibold mb-0 text-muted">Dari:</label>
+                    <input type="date" name="date_from" id="dateFrom" class="form-control form-control-sm"
+                        style="max-width:150px" value="<?= sanitize($customFrom ?: $dateFrom) ?>"
+                        data-testid="filter-date-from">
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <label class="small fw-semibold mb-0 text-muted">Sampai:</label>
+                    <input type="date" name="date_to" id="dateTo" class="form-control form-control-sm"
+                        style="max-width:150px" value="<?= sanitize($customTo ?: $dateTo) ?>"
+                        data-testid="filter-date-to">
+                </div>
+                <button type="submit" class="btn btn-danger btn-sm" data-testid="btn-apply-custom-date">
+                    <i class="bi bi-search me-1"></i>Terapkan
+                </button>
+            </div>
+        </div>
+
         <div class="col-sm-auto">
             <select name="outlet" class="form-select form-select-sm" onchange="this.form.submit()" data-testid="filter-outlet">
                 <option value="0">Semua Outlet</option>
@@ -210,12 +248,12 @@ include __DIR__ . '/../includes/sidebar.php';
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end">
                     <li>
-                        <a class="dropdown-item" href="?api=export&format=csv&filter=<?= $filter ?>&outlet=<?= $outletId ?>&pm=<?= $pmFilter ?>&type=<?= $typeFilter ?>&search=<?= urlencode($search) ?>" data-testid="btn-export-csv">
+                        <a class="dropdown-item" href="?api=export&format=csv&filter=<?= $filter ?>&date_from=<?= urlencode($dateFrom) ?>&date_to=<?= urlencode($dateTo) ?>&outlet=<?= $outletId ?>&pm=<?= $pmFilter ?>&type=<?= $typeFilter ?>&search=<?= urlencode($search) ?>" data-testid="btn-export-csv">
                             <i class="bi bi-file-earmark-spreadsheet me-2 text-success"></i>Export Excel (CSV)
                         </a>
                     </li>
                     <li>
-                        <a class="dropdown-item" href="?api=export&format=pdf&filter=<?= $filter ?>&outlet=<?= $outletId ?>&pm=<?= $pmFilter ?>&type=<?= $typeFilter ?>&search=<?= urlencode($search) ?>" target="_blank" data-testid="btn-export-pdf">
+                        <a class="dropdown-item" href="?api=export&format=pdf&filter=<?= $filter ?>&date_from=<?= urlencode($dateFrom) ?>&date_to=<?= urlencode($dateTo) ?>&outlet=<?= $outletId ?>&pm=<?= $pmFilter ?>&type=<?= $typeFilter ?>&search=<?= urlencode($search) ?>" target="_blank" data-testid="btn-export-pdf">
                             <i class="bi bi-file-earmark-pdf me-2 text-danger"></i>Export / Cetak PDF
                         </a>
                     </li>
@@ -319,6 +357,9 @@ include __DIR__ . '/../includes/sidebar.php';
                 </td>
                 <td class="text-end fw-semibold <?= $tx['type']==='income' ? 'text-success' : 'text-danger' ?>">
                     <?= $tx['type']==='income' ? '+' : '-' ?><?= formatRupiah($tx['amount']) ?>
+                    <?php if ($tx['fee_amount'] > 0): ?>
+                    <div class="text-muted" style="font-size:0.7rem;font-weight:400;">fee: <?= formatRupiah($tx['fee_amount']) ?></div>
+                    <?php endif; ?>
                 </td>
                 <td class="text-center no-print">
                     <button class="btn btn-sm btn-outline-secondary me-1" 
@@ -356,6 +397,7 @@ include __DIR__ . '/../includes/sidebar.php';
                 <input type="hidden" name="action" id="formAction" value="add">
                 <input type="hidden" name="id" id="formId" value="">
                 <input type="hidden" name="items_json" id="itemsJsonInput" value="">
+                <input type="hidden" name="fee_amount" id="feeAmountInput" value="0">
                 <div class="modal-body">
                     <div class="row g-3">
                         <div class="col-md-6">
@@ -502,6 +544,7 @@ $editDataJson = $editTx ? json_encode([
     'title'             => $editTx['title'],
     'type'              => $editTx['type'],
     'amount'            => $editTx['amount'],
+    'fee_amount'        => $editTx['fee_amount'],
     'category_id'       => $editTx['category_id'],
     'payment_method_id' => $editTx['payment_method_id'],
     'outlet_id'         => $editTx['outlet_id'],
@@ -514,10 +557,8 @@ $editDataJson = $editTx ? json_encode([
 ?>
 
 <script>
-// Inject PM fee data for fee preview
 window.pmFeeData = <?= json_encode($pmFeeData, JSON_UNESCAPED_UNICODE) ?>;
 
-// Open modal for editing via PHP redirect
 const editData = <?= $editDataJson ?>;
 if (editData) {
     document.addEventListener('DOMContentLoaded', function () {
@@ -532,6 +573,7 @@ function openEditModal(d) {
     document.getElementById('formType').value   = d.type;
     document.getElementById('formTitle').value  = d.title;
     document.getElementById('amount').value     = d.amount;
+    document.getElementById('feeAmountInput').value = d.fee_amount || 0;
     document.getElementById('formCategory').value = d.category_id || '';
     document.getElementById('formPm').value       = d.payment_method_id || '';
     document.getElementById('formOutlet').value   = d.outlet_id || '';
@@ -543,11 +585,12 @@ function openEditModal(d) {
         const mapped = d.items.map(i => ({ product: i.product_name, qty: i.quantity, price: i.unit_price }));
         loadItemized(JSON.stringify(mapped));
     }
+    updateFeePreview();
     new bootstrap.Modal(document.getElementById('txModal')).show();
 }
 
 function editTransaction(id) {
-    window.location.href = '?p=transactions&edit=' + id + '&filter=<?= $filter ?>&outlet=<?= $outletId ?>';
+    window.location.href = '?p=transactions&edit=' + id + '&filter=<?= $filter ?>&date_from=<?= urlencode($dateFrom) ?>&date_to=<?= urlencode($dateTo) ?>&outlet=<?= $outletId ?>';
 }
 
 function viewNota(id) {
@@ -558,6 +601,17 @@ function viewNota(id) {
         .then(r => r.text())
         .then(html => { document.getElementById('notaContent').innerHTML = html; })
         .catch(() => { document.getElementById('notaContent').innerHTML = '<p class="text-danger text-center">Gagal memuat nota</p>'; });
+}
+
+function toggleCustomDate() {
+    const row   = document.getElementById('customDateRow');
+    const input = document.getElementById('filterInput');
+    const shown = row.style.display !== 'none';
+    row.style.display = shown ? 'none' : 'block';
+    if (!shown) {
+        input.value = 'custom';
+        document.getElementById('dateFrom').focus();
+    }
 }
 </script>
 
