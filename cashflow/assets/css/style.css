@@ -462,7 +462,7 @@ body {
 }
 
 /* ================================================
-   MODAL
+   MODAL — with proper scrollable fix
 ================================================ */
 .modal-content {
     border-radius: 16px;
@@ -470,9 +470,26 @@ body {
     box-shadow: 0 20px 60px rgba(0,0,0,0.15);
 }
 
+/* Fix: scrollable modal must have constrained height */
+.modal-dialog-scrollable {
+    max-height: calc(100% - 2rem);
+}
+.modal-dialog-scrollable.modal-dialog-centered {
+    height: calc(100% - 2rem);
+}
+.modal-dialog-scrollable .modal-content {
+    max-height: 100%;
+    overflow: hidden;
+}
+.modal-dialog-scrollable .modal-body {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
 .modal-header {
     border-bottom: 1px solid var(--border);
-    padding: 1.25rem 1.5rem;
+    padding: 1rem 1.5rem;
+    flex-shrink: 0;
 }
 
 .modal-title {
@@ -482,8 +499,24 @@ body {
 
 .modal-footer {
     border-top: 1px solid var(--border);
-    padding: 1rem 1.5rem;
+    padding: 0.875rem 1.5rem;
+    flex-shrink: 0;
 }
+
+/* Fee preview box */
+.fee-preview-box {
+    background: #FFFBEB;
+    border: 1px solid #FCD34D;
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8rem;
+    color: #92400E;
+    margin-top: 0.35rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+.fee-preview-box.flat { background:#EFF6FF; border-color:#93C5FD; color:#1E3A8A; }
 
 /* ================================================
    NOTA / RECEIPT

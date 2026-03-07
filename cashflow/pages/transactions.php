@@ -118,6 +118,27 @@ $outlets        = getOutlets();
 $paymentMethods = getPaymentMethods();
 $categories     = getCategories();
 
+// Build PM fee data map for JS
+$pmFeeData = [];
+foreach ($paymentMethods as $pm) {
+    $pmFeeData[$pm['id']] = [
+        'name'      => $pm['name'],
+        'fee_type'  => $pm['fee_type'],
+        'fee_value' => (float)$pm['fee_value'],
+    ];
+}
+// Also fetch all PMs including disabled for display consistency
+$allPms = $db->query("SELECT id, name, fee_type, fee_value FROM payment_methods")->fetchAll();
+foreach ($allPms as $pm) {
+    if (!isset($pmFeeData[$pm['id']])) {
+        $pmFeeData[$pm['id']] = [
+            'name'      => $pm['name'],
+            'fee_type'  => $pm['fee_type'],
+            'fee_value' => (float)$pm['fee_value'],
+        ];
+    }
+}
+
 // Edit data
 $editTx = null;
 $editItems = [];
@@ -182,7 +203,24 @@ include __DIR__ . '/../includes/sidebar.php';
         <div class="col-sm">
             <input type="text" name="search" class="form-control form-control-sm" placeholder="Cari transaksi..." value="<?= sanitize($search) ?>" data-testid="search-input">
         </div>
-        <div class="col-auto ms-auto">
+        <div class="col-auto ms-auto d-flex gap-2">
+            <div class="dropdown">
+                <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" data-testid="btn-export">
+                    <i class="bi bi-download me-1"></i>Export
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li>
+                        <a class="dropdown-item" href="?api=export&format=csv&filter=<?= $filter ?>&outlet=<?= $outletId ?>&pm=<?= $pmFilter ?>&type=<?= $typeFilter ?>&search=<?= urlencode($search) ?>" data-testid="btn-export-csv">
+                            <i class="bi bi-file-earmark-spreadsheet me-2 text-success"></i>Export Excel (CSV)
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="?api=export&format=pdf&filter=<?= $filter ?>&outlet=<?= $outletId ?>&pm=<?= $pmFilter ?>&type=<?= $typeFilter ?>&search=<?= urlencode($search) ?>" target="_blank" data-testid="btn-export-pdf">
+                            <i class="bi bi-file-earmark-pdf me-2 text-danger"></i>Export / Cetak PDF
+                        </a>
+                    </li>
+                </ul>
+            </div>
             <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#txModal" data-testid="btn-add-transaction">
                 <i class="bi bi-plus-lg me-1"></i>Tambah
             </button>
@@ -352,10 +390,17 @@ include __DIR__ . '/../includes/sidebar.php';
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Metode Pembayaran</label>
-                            <select name="payment_method_id" id="formPm" class="form-select" data-testid="form-pm">
+                            <select name="payment_method_id" id="formPm" class="form-select" data-testid="form-pm" onchange="updateFeePreview()">
                                 <option value="">-- Pilih Metode --</option>
                                 <?php foreach ($paymentMethods as $pm): ?>
-                                <option value="<?= $pm['id'] ?>"><?= sanitize($pm['name']) ?></option>
+                                <option value="<?= $pm['id'] ?>"
+                                    data-fee-type="<?= $pm['fee_type'] ?>"
+                                    data-fee-value="<?= $pm['fee_value'] ?>">
+                                    <?= sanitize($pm['name']) ?>
+                                    <?php if ($pm['fee_type'] !== 'none' && $pm['fee_value'] > 0): ?>
+                                    (fee: <?= $pm['fee_type']==='percentage' ? number_format($pm['fee_value'],2).'%' : 'Rp '.number_format($pm['fee_value'],0,',','.') ?>)
+                                    <?php endif; ?>
+                                </option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -370,7 +415,9 @@ include __DIR__ . '/../includes/sidebar.php';
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Jumlah (Rp) <span class="text-danger">*</span></label>
-                            <input type="number" name="amount" id="amount" class="form-control" placeholder="0" min="0" step="0.01" required data-testid="form-amount">
+                            <input type="number" name="amount" id="amount" class="form-control" placeholder="0" min="0" step="1" required data-testid="form-amount" oninput="updateFeePreview()">
+                            <!-- Fee preview box -->
+                            <div id="feePreviewBox" class="fee-preview-box" style="display:none"></div>
                         </div>
                         <div class="col-12">
                             <label class="form-label">Keterangan Tambahan</label>
@@ -467,6 +514,9 @@ $editDataJson = $editTx ? json_encode([
 ?>
 
 <script>
+// Inject PM fee data for fee preview
+window.pmFeeData = <?= json_encode($pmFeeData, JSON_UNESCAPED_UNICODE) ?>;
+
 // Open modal for editing via PHP redirect
 const editData = <?= $editDataJson ?>;
 if (editData) {
