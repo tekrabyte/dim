@@ -45,7 +45,10 @@ Membangun aplikasi manajemen arus kas standalone berbasis PHP Native + MySQL unt
 - Table: Fee badge (yellow for %, blue for flat, gray for none)
 - Hint text for each fee type
 
-### 2026-03-07: Modal Scroll + Fee Column + Custom Date Export
+### 2026-03-07: database.sql
+- File `/app/cashflow/database.sql` (226 baris) siap import
+- Berisi: DROP+CREATE semua tabel, index, foreign key, data awal (2 user, 3 outlet, 7 metode, 10 kategori, 8 transaksi contoh + nota)
+- Cara import: `mysql -u root -p < database.sql` atau via phpMyAdmin Import
 - **Modal scroll**: CSS fix dengan `dvh`, `min-height:0` (flexbox critical), `overscroll-behavior-y`, `-webkit-overflow-scrolling:touch` — bekerja di mobile + desktop
 - **`fee_amount` column** di tabel transactions — disimpan ke DB saat transaksi dibuat/diedit
 - **Fee otomatis** terhitung + tersimpan sebagai `fee_amount` (hidden input diupdate oleh `updateFeePreview()`)
