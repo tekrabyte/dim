@@ -59,15 +59,23 @@ if ($page === 'login') {
 // All other pages require login
 requireLogin();
 
-$validPages = ['dashboard', 'transactions', 'outlets', 'payment_methods', 'categories', 'users', 'nota'];
+$validPages = [
+    'dashboard', 'transactions', 'outlets', 'payment_methods', 'categories', 'users', 'nota',
+    'products', 'inventory', 'category_brand', 'tables', 'customers', 'reports', 'promos', 'settings_app',
+    'pos', 'kiosk'
+];
 if (!in_array($page, $validPages)) {
     $page = 'dashboard';
 }
 
-// Admin-only pages
-if ($page === 'users') {
+// Admin/Manager-only pages
+$adminPages = ['outlets','payment_methods','categories','users','products','inventory','category_brand','tables','customers','reports','promos','settings_app'];
+if (in_array($page, $adminPages)) {
     requireAdmin();
 }
+
+// POS: kasir sees own outlet, owner/admin/manager sees all
+// Kiosk: public-facing but requires login context
 
 $pageFile = __DIR__ . '/pages/' . $page . '.php';
 if (file_exists($pageFile)) {
