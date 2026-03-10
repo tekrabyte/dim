@@ -11,11 +11,13 @@ $outletCond = $outletId ? " AND t.outlet_id = :outlet_id " : "";
 $params = [':from' => $dateFrom, ':to' => $dateTo];
 if ($outletId) $params[':outlet_id'] = $outletId;
 
-// Summary totals
+// Summary totals (with fee breakdown for accuracy)
 $summaryQ = $db->prepare("
     SELECT
         SUM(CASE WHEN type='income'  THEN amount ELSE 0 END) AS total_income,
-        SUM(CASE WHEN type='expense' THEN amount ELSE 0 END) AS total_expense
+        SUM(CASE WHEN type='expense' THEN amount ELSE 0 END) AS total_expense,
+        SUM(CASE WHEN type='income'  THEN COALESCE(fee_amount,0) ELSE 0 END) AS income_fee,
+        SUM(CASE WHEN type='expense' THEN COALESCE(fee_amount,0) ELSE 0 END) AS expense_fee
     FROM transactions t
     WHERE transaction_date BETWEEN :from AND :to
     $outletCond
@@ -24,7 +26,11 @@ $summaryQ->execute($params);
 $summary = $summaryQ->fetch();
 $totalIncome  = (float)($summary['total_income']  ?? 0);
 $totalExpense = (float)($summary['total_expense'] ?? 0);
-$netBalance   = $totalIncome - $totalExpense;
+$incomeFee    = (float)($summary['income_fee']    ?? 0);
+$expenseFee   = (float)($summary['expense_fee']   ?? 0);
+$totalFee     = $incomeFee + $expenseFee;
+$incomeNet    = $totalIncome - $incomeFee;
+$netBalance   = $incomeNet - $totalExpense;
 
 // Last 6 months chart data
 $monthlyQ = $db->query("
@@ -115,6 +121,10 @@ include __DIR__ . '/../includes/sidebar.php';
                 <div>
                     <div class="summary-label">Total Pemasukan</div>
                     <div class="summary-value text-success" data-testid="total-income"><?= formatRupiah($totalIncome) ?></div>
+                    <?php if ($incomeFee > 0): ?>
+                    <div class="summary-sub" style="color:#92400E;">Fee: -<?= formatRupiah($incomeFee) ?></div>
+                    <div class="summary-sub" style="color:#059669;font-weight:600;">Bersih: <?= formatRupiah($incomeNet) ?></div>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
@@ -141,7 +151,12 @@ include __DIR__ . '/../includes/sidebar.php';
                 <div>
                     <div class="summary-label">Saldo Bersih</div>
                     <div class="summary-value <?= $netBalance>=0?'text-primary':'text-danger' ?>" data-testid="net-balance"><?= formatRupiah($netBalance) ?></div>
-                    <div class="summary-sub"><?= $netBalance >= 0 ? '<i class="bi bi-check-circle text-success"></i> Surplus' : '<i class="bi bi-exclamation-circle text-danger"></i> Defisit' ?></div>
+                    <div class="summary-sub">
+                        <?= $netBalance >= 0 ? '<i class="bi bi-check-circle text-success"></i> Surplus' : '<i class="bi bi-exclamation-circle text-danger"></i> Defisit' ?>
+                        <?php if ($totalFee > 0): ?>
+                        <span style="color:#92400E;margin-left:0.5rem;">Total Fee: <?= formatRupiah($totalFee) ?></span>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </div>
         </div>
@@ -226,6 +241,10 @@ include __DIR__ . '/../includes/sidebar.php';
                         <td><small class="text-muted"><?= sanitize($tx['payment_name'] ?? '-') ?></small></td>
                         <td class="text-end fw-semibold <?= $tx['type']==='income'?'text-success':'text-danger' ?>">
                             <?= $tx['type']==='income'?'+':'-' ?><?= formatRupiah($tx['amount']) ?>
+                            <?php if (!empty($tx['fee_amount']) && $tx['fee_amount'] > 0): ?>
+                            <div style="font-size:0.68rem;color:#92400E;font-weight:400;">fee: <?= formatRupiah($tx['fee_amount']) ?></div>
+                            <div class="net-amount-display">Bersih: <?= $tx['type']==='income'?'+':'-' ?><?= formatRupiah($tx['amount'] - $tx['fee_amount']) ?></div>
+                            <?php endif; ?>
                         </td>
                     </tr>
                     <?php endforeach; ?>
@@ -239,42 +258,48 @@ include __DIR__ . '/../includes/sidebar.php';
 </div>
 
 <script>
-// Trend Chart
-const trendLabels = <?= json_encode(array_column($monthly, 'month'), JSON_UNESCAPED_UNICODE) ?>;
-const trendIncome  = <?= json_encode(array_column($monthly, 'income')) ?>;
-const trendExpense = <?= json_encode(array_column($monthly, 'expense')) ?>;
+document.addEventListener('DOMContentLoaded', function() {
+    // Trend Chart
+    const trendLabels = <?= json_encode(array_column($monthly, 'month'), JSON_UNESCAPED_UNICODE) ?>;
+    const trendIncome  = <?= json_encode(array_column($monthly, 'income')) ?>;
+    const trendExpense = <?= json_encode(array_column($monthly, 'expense')) ?>;
 
-new Chart(document.getElementById('trendChart'), {
-    type: 'bar',
-    data: {
-        labels: trendLabels,
-        datasets: [
-            { label: 'Pemasukan', data: trendIncome,  backgroundColor: 'rgba(16,185,129,0.7)', borderRadius: 4 },
-            { label: 'Pengeluaran', data: trendExpense, backgroundColor: 'rgba(185,28,28,0.7)',  borderRadius: 4 }
-        ]
-    },
-    options: {
-        responsive: true, maintainAspectRatio: false,
-        plugins: { legend: { position: 'top' } },
-        scales: {
-            y: { ticks: { callback: v => 'Rp ' + parseInt(v).toLocaleString('id-ID') } }
-        }
-    }
-});
+    if (typeof Chart !== 'undefined') {
+        new Chart(document.getElementById('trendChart'), {
+            type: 'bar',
+            data: {
+                labels: trendLabels,
+                datasets: [
+                    { label: 'Pemasukan', data: trendIncome,  backgroundColor: 'rgba(16,185,129,0.7)', borderRadius: 4 },
+                    { label: 'Pengeluaran', data: trendExpense, backgroundColor: 'rgba(185,28,28,0.7)',  borderRadius: 4 }
+                ]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { position: 'top' } },
+                scales: {
+                    y: { ticks: { callback: function(v) { return 'Rp ' + parseInt(v).toLocaleString('id-ID'); } } }
+                }
+            }
+        });
 
-// PM Pie Chart
-const pmLabels = <?= json_encode(array_column($pmBreakdown, 'name'), JSON_UNESCAPED_UNICODE) ?>;
-const pmData   = <?= json_encode(array_map('floatval', array_column($pmBreakdown, 'total'))) ?>;
+        // PM Pie Chart
+        const pmLabels = <?= json_encode(array_column($pmBreakdown, 'name'), JSON_UNESCAPED_UNICODE) ?>;
+        const pmData   = <?= json_encode(array_map('floatval', array_column($pmBreakdown, 'total'))) ?>;
 
-new Chart(document.getElementById('pmChart'), {
-    type: 'doughnut',
-    data: {
-        labels: pmLabels,
-        datasets: [{ data: pmData, backgroundColor: ['#B91C1C','#EF4444','#F97316','#F59E0B','#10B981','#3B82F6','#8B5CF6'] }]
-    },
-    options: {
-        responsive: true, maintainAspectRatio: false,
-        plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+        new Chart(document.getElementById('pmChart'), {
+            type: 'doughnut',
+            data: {
+                labels: pmLabels,
+                datasets: [{ data: pmData, backgroundColor: ['#B91C1C','#EF4444','#F97316','#F59E0B','#10B981','#3B82F6','#8B5CF6'] }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+            }
+        });
+    } else {
+        console.error('Chart.js not loaded');
     }
 });
 </script>

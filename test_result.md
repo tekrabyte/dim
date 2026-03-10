@@ -172,3 +172,5 @@ test_plan:
 agent_communication:
   - agent: "main"
     message: "Implemented all 3 fixes: modal scroll, fee/net display, modal reset. All verified via screenshots."
+  - agent: "main"
+    message: "Fixed dashboard: 1) Chart.js moved to header to fix 'Chart is not defined' error, 2) Summary cards now show fee-adjusted data, 3) Recent transactions show fee/net amounts"

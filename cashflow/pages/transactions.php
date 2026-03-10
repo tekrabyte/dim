@@ -118,7 +118,7 @@ $txQ = $db->prepare("
 $txQ->execute($params);
 $transactions = $txQ->fetchAll();
 
-// Summary for current filter
+// Summary for current filtersx
 $sumQ = $db->prepare("SELECT 
     SUM(CASE WHEN type='income' THEN amount ELSE 0 END) AS inc,
     SUM(CASE WHEN type='expense' THEN amount ELSE 0 END) AS exp,
