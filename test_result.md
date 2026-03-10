@@ -101,3 +101,74 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+
+user_problem_statement: |
+  Fix modal popup di transaksi agar bisa scroll, jangan stretch. Fix fee display di jumlah. Fix modal stuck di edit mode setelah close.
+
+frontend:
+  - task: "Modal scroll fix - submit button always visible"
+    implemented: true
+    working: true
+    file: "cashflow/assets/css/style.css"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Fixed modal CSS with max-height 90vh/dvh, flexbox layout, sticky header/footer, scrollable body"
+
+  - task: "Fee and net amount display in table and summary cards"
+    implemented: true
+    working: true
+    file: "cashflow/pages/transactions.php"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Added net amount (Bersih) display in table rows and summary cards, updated SQL query to sum fee_amount"
+
+  - task: "Fee preview in modal shows net amount (masuk rekening)"
+    implemented: true
+    working: true
+    file: "cashflow/assets/js/main.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Updated updateFeePreview() to show fee + net amount (masuk rekening)"
+
+  - task: "Modal reset on close - fix edit mode stuck"
+    implemented: true
+    working: true
+    file: "cashflow/assets/js/main.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Added resetTxModal() function + hidden.bs.modal event listener. Tambah button also calls resetTxModal()"
+
+metadata:
+  created_by: "main_agent"
+  version: "1.0"
+  test_sequence: 1
+  run_ui: false
+
+test_plan:
+  current_focus:
+    - "Modal scroll fix"
+    - "Fee display"
+    - "Modal reset on close"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+  - agent: "main"
+    message: "Implemented all 3 fixes: modal scroll, fee/net display, modal reset. All verified via screenshots."

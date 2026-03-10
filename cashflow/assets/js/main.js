@@ -156,16 +156,21 @@ function updateFeePreview() {
 
     if (data.fee_type === 'percentage') {
         feeAmount = amount * data.fee_value / 100;
-        feeText   = `Fee ${data.fee_value}% → ${formatRupiah(feeAmount)} (dari ${formatRupiah(amount)})`;
+        feeText   = `Fee ${data.fee_value}% = ${formatRupiah(feeAmount)}`;
         cls       = '';
     } else if (data.fee_type === 'flat') {
         feeAmount = data.fee_value;
-        feeText   = `Fee tetap ${data.name} → ${formatRupiah(feeAmount)}`;
+        feeText   = `Fee tetap ${data.name} = ${formatRupiah(feeAmount)}`;
         cls       = 'flat';
     }
 
+    const netAmount = Math.max(0, amount - feeAmount);
+
     box.className = 'fee-preview-box ' + cls;
-    box.innerHTML = `<i class="bi bi-info-circle-fill"></i> ${feeText}`;
+    box.innerHTML = `
+        <div class="fee-preview-line"><i class="bi bi-info-circle-fill"></i> ${feeText}</div>
+        <div class="fee-preview-line fee-net-amount"><i class="bi bi-wallet2"></i> Masuk rekening: ${formatRupiah(netAmount)}</div>
+    `;
     box.style.display = 'flex';
 
     // Store computed fee amount in hidden input
@@ -179,6 +184,65 @@ document.addEventListener('DOMContentLoaded', function () {
     const amtEl = document.getElementById('amount');
     if (pmSel) pmSel.addEventListener('change', updateFeePreview);
     if (amtEl) amtEl.addEventListener('input', updateFeePreview);
+});
+
+// ============================================
+// MODAL RESET ON CLOSE
+// ============================================
+function resetTxModal() {
+    document.getElementById('txModalTitle').innerHTML = '<i class="bi bi-plus-circle me-2 text-danger"></i>Tambah Transaksi';
+    document.getElementById('formAction').value = 'add';
+    document.getElementById('formId').value     = '';
+    document.getElementById('formType').value   = 'income';
+    document.getElementById('formTitle').value  = '';
+    document.getElementById('amount').value     = '';
+    document.getElementById('feeAmountInput').value = '0';
+    document.getElementById('formCategory').value = '';
+    document.getElementById('formPm').value       = '';
+    document.getElementById('formOutlet').value   = '';
+    document.getElementById('formDesc').value     = '';
+    document.getElementById('formNote').value     = '';
+    
+    // Reset date and time to today/now
+    const dateInput = document.getElementById('transaction_date');
+    if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
+    const timeInput = document.getElementById('transaction_time');
+    if (timeInput) {
+        const now = new Date();
+        timeInput.value = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+    }
+
+    // Clear file input
+    const fileInput = document.querySelector('#txForm input[type="file"]');
+    if (fileInput) fileInput.value = '';
+
+    // Clear itemized items
+    itemizedItems = [];
+    const tbody = document.getElementById('itemTableBody');
+    if (tbody) tbody.innerHTML = '';
+    const totalEl = document.getElementById('itemizedTotal');
+    if (totalEl) totalEl.textContent = 'Rp 0';
+
+    // Hide fee preview
+    const feeBox = document.getElementById('feePreviewBox');
+    if (feeBox) feeBox.style.display = 'none';
+
+    // Remove edit param from URL without reload
+    const url = new URL(window.location);
+    if (url.searchParams.has('edit')) {
+        url.searchParams.delete('edit');
+        window.history.replaceState({}, '', url);
+    }
+}
+
+// Listen for modal close to reset
+document.addEventListener('DOMContentLoaded', function () {
+    const txModalEl = document.getElementById('txModal');
+    if (txModalEl) {
+        txModalEl.addEventListener('hidden.bs.modal', function () {
+            resetTxModal();
+        });
+    }
 });
 
 // ============================================

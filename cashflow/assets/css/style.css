@@ -472,25 +472,40 @@ body {
 
 /*
  * Key fixes for scrollable modal (mobile + desktop):
- *   1. Use dvh (dynamic viewport height) — handles mobile browser chrome/toolbar
- *   2. flex column on .modal-content
+ *   1. Explicit max-height with vh fallback + dvh
+ *   2. flex column on .modal-content so header/footer stay fixed
  *   3. min-height:0 on .modal-body — CRITICAL for flexbox shrink + overflow scroll
  *   4. -webkit-overflow-scrolling: touch for iOS momentum
+ *   5. Remove centering that can break height constraints
  */
 .modal-dialog-scrollable {
-    max-height: calc(100dvh - 1rem);
-    margin-top: 0.5rem;
-    margin-bottom: 0.5rem;
+    max-height: 90vh;
+    max-height: 90dvh;
+    margin-top: 2rem;
+    margin-bottom: 2rem;
+    display: flex;
+    flex-direction: column;
 }
 .modal-dialog-scrollable .modal-content {
-    max-height: 100%;
+    max-height: calc(90vh - 2rem);
+    max-height: calc(90dvh - 2rem);
     overflow: hidden;
     display: flex;
     flex-direction: column;
 }
-.modal-dialog-scrollable .modal-header,
+.modal-dialog-scrollable .modal-header {
+    flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: #fff;
+}
 .modal-dialog-scrollable .modal-footer {
     flex-shrink: 0;
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    background: #fff;
 }
 .modal-dialog-scrollable .modal-body {
     flex: 1 1 auto;
@@ -498,12 +513,23 @@ body {
     overflow-y: auto;
     overscroll-behavior-y: contain;
     -webkit-overflow-scrolling: touch;
+    padding-bottom: 1rem;
 }
 /* On small screens remove vertical centering to avoid height conflict */
 @media (max-width: 575.98px) {
     .modal-dialog-scrollable.modal-dialog-centered {
         align-items: flex-start;
         height: auto;
+    }
+    .modal-dialog-scrollable {
+        max-height: 85vh;
+        max-height: 85dvh;
+        margin-top: 1rem;
+        margin-bottom: 1rem;
+    }
+    .modal-dialog-scrollable .modal-content {
+        max-height: calc(85vh - 1rem);
+        max-height: calc(85dvh - 1rem);
     }
 }
 
@@ -534,10 +560,28 @@ body {
     color: #92400E;
     margin-top: 0.35rem;
     display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+.fee-preview-box.flat { background:#EFF6FF; border-color:#93C5FD; color:#1E3A8A; }
+.fee-preview-line {
+    display: flex;
     align-items: center;
     gap: 0.4rem;
 }
-.fee-preview-box.flat { background:#EFF6FF; border-color:#93C5FD; color:#1E3A8A; }
+.fee-net-amount {
+    font-weight: 700;
+    font-size: 0.85rem;
+    padding-top: 0.2rem;
+    border-top: 1px dashed rgba(0,0,0,0.15);
+    margin-top: 0.1rem;
+}
+/* Net amount in table */
+.net-amount-display {
+    font-size: 0.7rem;
+    font-weight: 500;
+    color: #059669;
+}
 
 
 /* ================================================

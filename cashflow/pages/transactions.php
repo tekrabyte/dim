@@ -119,10 +119,23 @@ $txQ->execute($params);
 $transactions = $txQ->fetchAll();
 
 // Summary for current filter
-$sumQ = $db->prepare("SELECT SUM(CASE WHEN type='income' THEN amount ELSE 0 END) AS inc,
-    SUM(CASE WHEN type='expense' THEN amount ELSE 0 END) AS exp FROM transactions t WHERE $where");
+$sumQ = $db->prepare("SELECT 
+    SUM(CASE WHEN type='income' THEN amount ELSE 0 END) AS inc,
+    SUM(CASE WHEN type='expense' THEN amount ELSE 0 END) AS exp,
+    SUM(CASE WHEN type='income' THEN COALESCE(fee_amount,0) ELSE 0 END) AS inc_fee,
+    SUM(CASE WHEN type='expense' THEN COALESCE(fee_amount,0) ELSE 0 END) AS exp_fee
+    FROM transactions t WHERE $where");
 $sumQ->execute($params);
 $sum = $sumQ->fetch();
+
+$incomeGross = (float)($sum['inc'] ?? 0);
+$expenseGross = (float)($sum['exp'] ?? 0);
+$incomeFee = (float)($sum['inc_fee'] ?? 0);
+$expenseFee = (float)($sum['exp_fee'] ?? 0);
+$totalFee = $incomeFee + $expenseFee;
+$incomeNet = $incomeGross - $incomeFee;
+$expenseNet = $expenseGross - $expenseFee;
+$saldoNet = $incomeNet - $expenseGross; // expense stays gross (money out), income net (fee deducted)
 
 $outlets        = getOutlets();
 $paymentMethods = getPaymentMethods();
@@ -259,7 +272,7 @@ include __DIR__ . '/../includes/sidebar.php';
                     </li>
                 </ul>
             </div>
-            <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#txModal" data-testid="btn-add-transaction">
+            <button type="button" class="btn btn-danger btn-sm" onclick="resetTxModal()" data-bs-toggle="modal" data-bs-target="#txModal" data-testid="btn-add-transaction">
                 <i class="bi bi-plus-lg me-1"></i>Tambah
             </button>
         </div>
@@ -271,19 +284,26 @@ include __DIR__ . '/../includes/sidebar.php';
     <div class="col-6 col-md-3">
         <div class="card shadow-sm"><div class="card-body py-2 px-3">
             <div class="small text-muted">Pemasukan</div>
-            <div class="fw-bold text-success" data-testid="filter-income"><?= formatRupiah($sum['inc'] ?? 0) ?></div>
+            <div class="fw-bold text-success" data-testid="filter-income"><?= formatRupiah($incomeGross) ?></div>
+            <?php if ($incomeFee > 0): ?>
+            <div style="font-size:0.7rem;color:#92400E;">Fee: -<?= formatRupiah($incomeFee) ?></div>
+            <div style="font-size:0.72rem;color:#059669;font-weight:600;">Bersih: <?= formatRupiah($incomeNet) ?></div>
+            <?php endif; ?>
         </div></div>
     </div>
     <div class="col-6 col-md-3">
         <div class="card shadow-sm"><div class="card-body py-2 px-3">
             <div class="small text-muted">Pengeluaran</div>
-            <div class="fw-bold text-danger" data-testid="filter-expense"><?= formatRupiah($sum['exp'] ?? 0) ?></div>
+            <div class="fw-bold text-danger" data-testid="filter-expense"><?= formatRupiah($expenseGross) ?></div>
         </div></div>
     </div>
     <div class="col-6 col-md-3">
         <div class="card shadow-sm"><div class="card-body py-2 px-3">
-            <div class="small text-muted">Saldo</div>
-            <div class="fw-bold <?= ((float)($sum['inc']??0)-(float)($sum['exp']??0))>=0?'text-primary':'text-danger' ?>"><?= formatRupiah(($sum['inc']??0)-($sum['exp']??0)) ?></div>
+            <div class="small text-muted">Saldo Bersih</div>
+            <div class="fw-bold <?= $saldoNet>=0?'text-primary':'text-danger' ?>"><?= formatRupiah($saldoNet) ?></div>
+            <?php if ($totalFee > 0): ?>
+            <div style="font-size:0.7rem;color:#92400E;">Total Fee: <?= formatRupiah($totalFee) ?></div>
+            <?php endif; ?>
         </div></div>
     </div>
     <div class="col-6 col-md-3">
@@ -359,6 +379,7 @@ include __DIR__ . '/../includes/sidebar.php';
                     <?= $tx['type']==='income' ? '+' : '-' ?><?= formatRupiah($tx['amount']) ?>
                     <?php if ($tx['fee_amount'] > 0): ?>
                     <div class="text-muted" style="font-size:0.7rem;font-weight:400;">fee: <?= formatRupiah($tx['fee_amount']) ?></div>
+                    <div class="net-amount-display">Bersih: <?= $tx['type']==='income' ? '+' : '-' ?><?= formatRupiah($tx['amount'] - $tx['fee_amount']) ?></div>
                     <?php endif; ?>
                 </td>
                 <td class="text-center no-print">
