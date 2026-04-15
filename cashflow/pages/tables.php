@@ -149,7 +149,8 @@ foreach ($tables as $t) { $grouped[$t['outlet_name'] ?? 'Unknown'][] = $t; }
 </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<!-- QRCode.js Library - Lightweight Alternative -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 function addTable() {
     document.getElementById('tblAction').value = 'add';
@@ -182,52 +183,84 @@ function showQR(token, tableName) {
     console.log('Table:', tableName);
     
     const modalEl = document.getElementById('qrModal');
-    if (!modalEl) {
-        console.error('Modal element not found!');
-        alert('Error: Modal tidak ditemukan');
-        return;
-    }
-    
     const displayEl = document.getElementById('qrCodeDisplay');
-    if (!displayEl) {
-        console.error('Display element not found!');
+    
+    if (!modalEl || !displayEl) {
+        alert('Error: Modal elements not found');
         return;
     }
     
+    // Update title
     document.getElementById('qrTableName').textContent = tableName;
-    displayEl.innerHTML = '<div class="spinner-border text-danger" role="status"></div><p class="small mt-2">Generating QR...</p>';
     
+    // Clear previous QR
+    displayEl.innerHTML = '<div class="spinner-border text-danger" role="status"></div><p class="small mt-2">Generating...</p>';
+    
+    // Show modal
     const modal = new bootstrap.Modal(modalEl);
     modal.show();
-    console.log('Modal shown');
     
+    // Generate QR using QRCode.js (different library)
     setTimeout(() => {
         const url = window.location.origin + '/?p=dinein&table=' + token;
         console.log('QR URL:', url);
         
+        // Check if QRCode library loaded
         if (typeof QRCode === 'undefined') {
             console.error('QRCode library not loaded!');
-            displayEl.innerHTML = '<p class="text-danger">QRCode library gagal load</p>';
+            displayEl.innerHTML = '<p class="text-danger small">Generating via fallback...</p>';
+            
+            // Fallback: Use Google Charts API
+            const qrApiUrl = 'https://chart.googleapis.com/chart?cht=qr&chs=300x300&chl=' + encodeURIComponent(url);
+            displayEl.innerHTML = '<img src="' + qrApiUrl + '" alt="QR Code" style="max-width:100%;">';
+            
+            // Setup download
+            document.getElementById('qrDownloadLink').href = qrApiUrl;
+            document.getElementById('qrDownloadLink').download = 'QR_' + tableName + '.png';
+            
+            console.log('✅ QR Generated via Google Charts API');
             return;
         }
         
-        QRCode.toCanvas(url, { width: 300, margin: 2 }, function (error, canvas) {
-            if (error) {
-                console.error('QR Generation Error:', error);
-                displayEl.innerHTML = '<p class="text-danger small">Error: ' + error + '</p>';
-                return;
-            }
+        // Clear and create new QR container
+        displayEl.innerHTML = '';
+        const qrContainer = document.createElement('div');
+        qrContainer.id = 'qr-container-' + Date.now();
+        displayEl.appendChild(qrContainer);
+        
+        try {
+            // Generate QR using QRCode.js
+            new QRCode(qrContainer, {
+                text: url,
+                width: 300,
+                height: 300,
+                colorDark: '#000000',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.H
+            });
             
-            displayEl.innerHTML = '';
-            displayEl.appendChild(canvas);
+            // Setup download after generation
+            setTimeout(() => {
+                const canvas = qrContainer.querySelector('canvas');
+                if (canvas) {
+                    const dataUrl = canvas.toDataURL('image/png');
+                    document.getElementById('qrDownloadLink').href = dataUrl;
+                    document.getElementById('qrDownloadLink').download = 'QR_' + tableName + '.png';
+                    console.log('✅ QR Generated Successfully!');
+                } else {
+                    const img = qrContainer.querySelector('img');
+                    if (img) {
+                        document.getElementById('qrDownloadLink').href = img.src;
+                        document.getElementById('qrDownloadLink').download = 'QR_' + tableName + '.png';
+                        console.log('✅ QR Generated as Image!');
+                    }
+                }
+            }, 500);
             
-            const dataUrl = canvas.toDataURL('image/png');
-            const link = document.getElementById('qrDownloadLink');
-            link.href = dataUrl;
-            link.download = 'QR_' + tableName + '.png';
-            
-            console.log('✅ QR Generated Successfully!');
-        });
+        } catch (err) {
+            console.error('QR Generation Error:', err);
+            displayEl.innerHTML = '<p class="text-danger small">Error: ' + err.message + '</p>';
+        }
     }, 300);
 }
 
@@ -236,27 +269,52 @@ document.addEventListener('DOMContentLoaded', function() {
     console.log('QRCode available:', typeof QRCode !== 'undefined');
     console.log('Bootstrap available:', typeof bootstrap !== 'undefined');
     
+    // Wall QR Modal
     const wallModal = document.getElementById('wallQRModal');
     if (wallModal) {
         wallModal.addEventListener('shown.bs.modal', function () {
             console.log('Wall QR modal opened');
             const kioskUrl = window.location.origin + '/?p=kiosk';
-            document.getElementById('wallQRDisplay').innerHTML = '<div class="spinner-border text-success"></div>';
+            const displayEl = document.getElementById('wallQRDisplay');
+            
+            displayEl.innerHTML = '<div class="spinner-border text-success"></div><p class="small mt-2">Generating...</p>';
             
             setTimeout(() => {
-                QRCode.toCanvas(kioskUrl, { width: 350, margin: 3 }, function (error, canvas) {
-                    if (error) {
-                        document.getElementById('wallQRDisplay').innerHTML = '<p class="text-danger">Error</p>';
-                        return;
-                    }
+                if (typeof QRCode === 'undefined') {
+                    // Fallback: Google Charts API
+                    const qrApiUrl = 'https://chart.googleapis.com/chart?cht=qr&chs=350x350&chl=' + encodeURIComponent(kioskUrl);
+                    displayEl.innerHTML = '<img src="' + qrApiUrl + '" alt="Kiosk QR" style="max-width:100%;">';
+                    document.getElementById('wallQRDownload').href = qrApiUrl;
+                    console.log('✅ Wall QR via Google Charts');
+                    return;
+                }
+                
+                displayEl.innerHTML = '';
+                const qrContainer = document.createElement('div');
+                qrContainer.id = 'wall-qr-container';
+                displayEl.appendChild(qrContainer);
+                
+                try {
+                    new QRCode(qrContainer, {
+                        text: kioskUrl,
+                        width: 350,
+                        height: 350,
+                        colorDark: '#000000',
+                        colorLight: '#ffffff',
+                        correctLevel: QRCode.CorrectLevel.H
+                    });
                     
-                    document.getElementById('wallQRDisplay').innerHTML = '';
-                    document.getElementById('wallQRDisplay').appendChild(canvas);
-                    
-                    const dataUrl = canvas.toDataURL('image/png');
-                    document.getElementById('wallQRDownload').href = dataUrl;
-                    console.log('✅ Wall QR Generated!');
-                });
+                    setTimeout(() => {
+                        const canvas = qrContainer.querySelector('canvas');
+                        if (canvas) {
+                            document.getElementById('wallQRDownload').href = canvas.toDataURL('image/png');
+                        }
+                        console.log('✅ Wall QR Generated!');
+                    }, 500);
+                } catch (err) {
+                    console.error('Wall QR Error:', err);
+                    displayEl.innerHTML = '<p class="text-danger">Error</p>';
+                }
             }, 300);
         });
     }
