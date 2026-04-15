@@ -112,10 +112,7 @@ foreach ($tables as $t) { $grouped[$t['outlet_name'] ?? 'Unknown'][] = $t; }
 <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button><button type="submit" class="btn btn-danger">Simpan</button></div>
 </form>
 </div></div></div>
-<script>
-function resetTableForm(){document.getElementById('tblAction').value='add';document.getElementById('tblId').value='';document.getElementById('tblNum').value='';document.getElementById('tblCap').value='4';document.getElementById('tblArea').value='Indoor';document.getElementById('tblStatusGroup').style.display='none';document.getElementById('tableModalTitle').textContent='Tambah Meja';}
-function editTable(t){document.getElementById('tblAction').value='edit';document.getElementById('tblId').value=t.id;document.getElementById('tblNum').value=t.table_number;document.getElementById('tblCap').value=t.capacity;document.getElementById('tblArea').value=t.area;document.getElementById('tblOutlet').value=t.outlet_id;document.getElementById('tblStatus').value=t.status;document.getElementById('tblStatusGroup').style.display='block';document.getElementById('tableModalTitle').textContent='Edit Meja';new bootstrap.Modal(document.getElementById('tableModal')).show();}
-</script>
+
 <!-- Wall QR Modal (Kiosk General) -->
 <div class="modal fade" id="wallQRModal" tabindex="-1">
 <div class="modal-dialog modal-dialog-centered">
@@ -154,42 +151,115 @@ function editTable(t){document.getElementById('tblAction').value='edit';document
 
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 <script>
-// Show QR for specific table
-function showQR(token, tableName) {
-    const url = window.location.origin + '/?p=dinein&table=' + token;
-    document.getElementById('qrTableName').textContent = tableName;
-    document.getElementById('qrCodeDisplay').innerHTML = '';
-    
-    QRCode.toCanvas(url, { width: 300, margin: 2 }, function (error, canvas) {
-        if (error) {
-            document.getElementById('qrCodeDisplay').innerHTML = '<p class="text-danger">Error generating QR</p>';
-            return;
-        }
-        document.getElementById('qrCodeDisplay').appendChild(canvas);
-        
-        const dataUrl = canvas.toDataURL('image/png');
-        document.getElementById('qrDownloadLink').href = dataUrl;
-        document.getElementById('qrDownloadLink').download = 'QR_' + tableName + '.png';
-    });
-    
-    new bootstrap.Modal(document.getElementById('qrModal')).show();
+function addTable() {
+    document.getElementById('tblAction').value = 'add';
+    document.getElementById('tblId').value = '';
+    document.getElementById('tblNum').value = '';
+    document.getElementById('tblCap').value = '4';
+    document.getElementById('tblArea').value = 'Indoor';
+    document.getElementById('tblOutlet').value = '';
+    document.getElementById('tblStatusGroup').style.display = 'none';
+    document.getElementById('tableModalTitle').textContent = 'Tambah Meja';
+    new bootstrap.Modal(document.getElementById('tableModal')).show();
 }
 
-// Show Wall QR (Kiosk General)
-document.getElementById('wallQRModal').addEventListener('shown.bs.modal', function () {
-    const kioskUrl = window.location.origin + '/?p=kiosk';
-    document.getElementById('wallQRDisplay').innerHTML = '';
+function editTable(t) {
+    document.getElementById('tblAction').value = 'edit';
+    document.getElementById('tblId').value = t.id;
+    document.getElementById('tblNum').value = t.table_number;
+    document.getElementById('tblCap').value = t.capacity;
+    document.getElementById('tblArea').value = t.area;
+    document.getElementById('tblOutlet').value = t.outlet_id;
+    document.getElementById('tblStatus').value = t.status;
+    document.getElementById('tblStatusGroup').style.display = 'block';
+    document.getElementById('tableModalTitle').textContent = 'Edit Meja';
+    new bootstrap.Modal(document.getElementById('tableModal')).show();
+}
+
+function showQR(token, tableName) {
+    console.log('=== showQR Called ===');
+    console.log('Token:', token);
+    console.log('Table:', tableName);
     
-    QRCode.toCanvas(kioskUrl, { width: 350, margin: 3 }, function (error, canvas) {
-        if (error) {
-            document.getElementById('wallQRDisplay').innerHTML = '<p class="text-danger">Error generating QR</p>';
+    const modalEl = document.getElementById('qrModal');
+    if (!modalEl) {
+        console.error('Modal element not found!');
+        alert('Error: Modal tidak ditemukan');
+        return;
+    }
+    
+    const displayEl = document.getElementById('qrCodeDisplay');
+    if (!displayEl) {
+        console.error('Display element not found!');
+        return;
+    }
+    
+    document.getElementById('qrTableName').textContent = tableName;
+    displayEl.innerHTML = '<div class="spinner-border text-danger" role="status"></div><p class="small mt-2">Generating QR...</p>';
+    
+    const modal = new bootstrap.Modal(modalEl);
+    modal.show();
+    console.log('Modal shown');
+    
+    setTimeout(() => {
+        const url = window.location.origin + '/?p=dinein&table=' + token;
+        console.log('QR URL:', url);
+        
+        if (typeof QRCode === 'undefined') {
+            console.error('QRCode library not loaded!');
+            displayEl.innerHTML = '<p class="text-danger">QRCode library gagal load</p>';
             return;
         }
-        document.getElementById('wallQRDisplay').appendChild(canvas);
         
-        const dataUrl = canvas.toDataURL('image/png');
-        document.getElementById('wallQRDownload').href = dataUrl;
-    });
+        QRCode.toCanvas(url, { width: 300, margin: 2 }, function (error, canvas) {
+            if (error) {
+                console.error('QR Generation Error:', error);
+                displayEl.innerHTML = '<p class="text-danger small">Error: ' + error + '</p>';
+                return;
+            }
+            
+            displayEl.innerHTML = '';
+            displayEl.appendChild(canvas);
+            
+            const dataUrl = canvas.toDataURL('image/png');
+            const link = document.getElementById('qrDownloadLink');
+            link.href = dataUrl;
+            link.download = 'QR_' + tableName + '.png';
+            
+            console.log('✅ QR Generated Successfully!');
+        });
+    }, 300);
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('=== DOM Loaded ===');
+    console.log('QRCode available:', typeof QRCode !== 'undefined');
+    console.log('Bootstrap available:', typeof bootstrap !== 'undefined');
+    
+    const wallModal = document.getElementById('wallQRModal');
+    if (wallModal) {
+        wallModal.addEventListener('shown.bs.modal', function () {
+            console.log('Wall QR modal opened');
+            const kioskUrl = window.location.origin + '/?p=kiosk';
+            document.getElementById('wallQRDisplay').innerHTML = '<div class="spinner-border text-success"></div>';
+            
+            setTimeout(() => {
+                QRCode.toCanvas(kioskUrl, { width: 350, margin: 3 }, function (error, canvas) {
+                    if (error) {
+                        document.getElementById('wallQRDisplay').innerHTML = '<p class="text-danger">Error</p>';
+                        return;
+                    }
+                    
+                    document.getElementById('wallQRDisplay').innerHTML = '';
+                    document.getElementById('wallQRDisplay').appendChild(canvas);
+                    
+                    const dataUrl = canvas.toDataURL('image/png');
+                    document.getElementById('wallQRDownload').href = dataUrl;
+                    console.log('✅ Wall QR Generated!');
+                });
+            }, 300);
+        });
+    }
 });
 </script>
 
