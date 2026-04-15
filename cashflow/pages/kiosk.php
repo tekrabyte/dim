@@ -212,9 +212,12 @@ foreach ($outlets as $o) { if ($o['id'] == $kioskOutlet) $currentOutletName = $o
         <a href="?p=kiosk" class="back-link"><i class="bi bi-arrow-left me-1"></i>Kembali</a>
         <h1 class="mt-1"><i class="bi bi-display me-2"></i>Self-Order<?php if ($currentOutletName): ?> — <?= sanitize($currentOutletName) ?><?php endif; ?></h1>
     </div>
-    <?php if ($kioskOutlet): ?>
-    <a href="?p=kiosk" class="btn btn-outline-light btn-sm" style="border-radius:20px;"><i class="bi bi-geo-alt me-1"></i>Ganti Outlet</a>
-    <?php endif; ?>
+    <div>
+        <?php if ($kioskOutlet): ?>
+        <a href="?p=kiosk" class="btn btn-outline-light btn-sm" style="border-radius:20px;margin-right:0.5rem;"><i class="bi bi-geo-alt me-1"></i>Ganti Outlet</a>
+        <?php endif; ?>
+        <a href="?p=customer_login" class="btn btn-light btn-sm" style="border-radius:20px;border:2px solid #fff;"><i class="bi bi-person-circle me-1"></i>Login</a>
+    </div>
 </div>
 
 <div class="kiosk-body">
@@ -254,7 +257,11 @@ foreach ($outlets as $o) { if ($o['id'] == $kioskOutlet) $currentOutletName = $o
     <div class="kiosk-grid" id="kGrid">
         <?php foreach ($products as $p): ?>
         <div class="kiosk-card" data-id="<?= $p['id'] ?>" data-name="<?= sanitize($p['name']) ?>" data-price="<?= $p['price'] ?>" data-stock="<?= $p['stock'] ?>" data-cat="<?= $p['category_id'] ?>" onclick="kAdd(this)">
+            <?php if(!empty($p['image_url'])): ?>
+            <img src="<?= $p['image_url'] ?>" alt="<?= sanitize($p['name']) ?>" class="prod-img" style="width:100%;height:70px;object-fit:cover;border-radius:8px;margin-bottom:0.5rem;">
+            <?php else: ?>
             <div class="k-icon"><i class="bi <?= sanitize($p['category_icon'] ?? 'bi-box-seam') ?>"></i></div>
+            <?php endif; ?>
             <div class="k-name"><?= sanitize($p['name']) ?></div>
             <div class="k-price"><?= formatRupiah($p['price']) ?></div>
             <div class="k-stock">Tersedia: <?= $p['stock'] ?></div>
