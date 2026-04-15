@@ -14,8 +14,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <!-- Custom CSS -->
     <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css">
-    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/responsive-fixes.css">
-    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/mobile-responsive.css">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/ui-professional.css">
 </head>
 <body>
 <div class="app-wrapper">

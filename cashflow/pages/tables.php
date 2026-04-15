@@ -69,22 +69,22 @@ foreach ($tables as $t) { $grouped[$t['outlet_name'] ?? 'Unknown'][] = $t; }
 <div class="col-6 col-md-3 col-lg-2 mb-3">
     <div class="card shadow-sm text-center h-100 <?= $t['status']==='occupied' ? 'border-danger' : ($t['status']==='reserved' ? 'border-warning' : 'border-success') ?>">
     <div class="card-body p-2">
-        <h6 class="mb-1"><?= sanitize($t['table_number']) ?></h6>
-        <small class="text-muted d-block" style="font-size:0.7rem;"><?= $t['capacity'] ?> kursi | <?= sanitize($t['area']) ?></small>
-        <span class="badge mt-1 <?= $t['status']==='available' ? 'bg-success' : ($t['status']==='occupied' ? 'bg-danger' : 'bg-warning') ?>" style="font-size:0.65rem;">
+        <h6 class="mb-1" style="font-size:0.85rem;"><?= sanitize($t['table_number']) ?></h6>
+        <small class="text-muted d-block" style="font-size:0.65rem;"><?= $t['capacity'] ?> kursi | <?= sanitize($t['area']) ?></small>
+        <span class="badge mt-1 <?= $t['status']==='available' ? 'bg-success' : ($t['status']==='occupied' ? 'bg-danger' : 'bg-warning') ?>" style="font-size:0.6rem;">
             <?= ucfirst($t['status']) ?>
         </span>
         <?php if($t['qr_token']): ?>
         <div class="mt-2">
-            <button class="btn btn-sm btn-outline-info" style="font-size:0.7rem;padding:0.25rem 0.5rem;" onclick="showQR('<?= $t['qr_token'] ?>', '<?= sanitize($t['table_number']) ?>')" title="Lihat QR"><i class="bi bi-qr-code"></i> QR</button>
+            <button type="button" class="btn btn-sm btn-info" style="font-size:0.65rem;padding:0.25rem 0.5rem;" onclick="showQR('<?= $t['qr_token'] ?>', '<?= sanitize($t['table_number']) ?>')"><i class="bi bi-qr-code"></i> QR</button>
         </div>
         <?php endif; ?>
-        <div class="mt-2 btn-group btn-group-sm" role="group" style="font-size:0.65rem;">
-            <form method="post" class="d-inline"><input type="hidden" name="action" value="status"><input type="hidden" name="id" value="<?= $t['id'] ?>"><input type="hidden" name="status" value="available"><button class="btn btn-outline-success btn-sm" style="padding:0.2rem 0.4rem;" title="Available"><i class="bi bi-check"></i></button></form>
-            <form method="post" class="d-inline"><input type="hidden" name="action" value="status"><input type="hidden" name="id" value="<?= $t['id'] ?>"><input type="hidden" name="status" value="occupied"><button class="btn btn-outline-danger btn-sm" style="padding:0.2rem 0.4rem;" title="Occupied"><i class="bi bi-person-fill"></i></button></form>
-            <form method="post" class="d-inline"><input type="hidden" name="action" value="status"><input type="hidden" name="id" value="<?= $t['id'] ?>"><input type="hidden" name="status" value="reserved"><button class="btn btn-outline-warning btn-sm" style="padding:0.2rem 0.4rem;" title="Reserved"><i class="bi bi-clock"></i></button></form>
+        <div class="mt-2 btn-group btn-group-sm w-100" role="group">
+            <form method="post" class="flex-fill"><input type="hidden" name="action" value="status"><input type="hidden" name="id" value="<?= $t['id'] ?>"><input type="hidden" name="status" value="available"><button class="btn btn-success btn-sm w-100" style="font-size:0.6rem;padding:0.2rem;" title="Available"><i class="bi bi-check"></i></button></form>
+            <form method="post" class="flex-fill"><input type="hidden" name="action" value="status"><input type="hidden" name="id" value="<?= $t['id'] ?>"><input type="hidden" name="status" value="occupied"><button class="btn btn-danger btn-sm w-100" style="font-size:0.6rem;padding:0.2rem;" title="Occupied"><i class="bi bi-person-fill"></i></button></form>
+            <form method="post" class="flex-fill"><input type="hidden" name="action" value="status"><input type="hidden" name="id" value="<?= $t['id'] ?>"><input type="hidden" name="status" value="reserved"><button class="btn btn-warning btn-sm w-100" style="font-size:0.6rem;padding:0.2rem;" title="Reserved"><i class="bi bi-clock"></i></button></form>
         </div>
-        <button class="btn btn-sm btn-link p-0 mt-1" style="font-size:0.7rem;" onclick='editTable(<?= json_encode($t) ?>)'><i class="bi bi-pencil"></i> Edit</button>
+        <button type="button" class="btn btn-sm btn-link p-0 mt-1" style="font-size:0.65rem;" onclick='editTable(<?= json_encode($t) ?>)'><i class="bi bi-pencil"></i> Edit</button>
     </div>
     </div>
 </div>
@@ -116,6 +116,25 @@ foreach ($tables as $t) { $grouped[$t['outlet_name'] ?? 'Unknown'][] = $t; }
 function resetTableForm(){document.getElementById('tblAction').value='add';document.getElementById('tblId').value='';document.getElementById('tblNum').value='';document.getElementById('tblCap').value='4';document.getElementById('tblArea').value='Indoor';document.getElementById('tblStatusGroup').style.display='none';document.getElementById('tableModalTitle').textContent='Tambah Meja';}
 function editTable(t){document.getElementById('tblAction').value='edit';document.getElementById('tblId').value=t.id;document.getElementById('tblNum').value=t.table_number;document.getElementById('tblCap').value=t.capacity;document.getElementById('tblArea').value=t.area;document.getElementById('tblOutlet').value=t.outlet_id;document.getElementById('tblStatus').value=t.status;document.getElementById('tblStatusGroup').style.display='block';document.getElementById('tableModalTitle').textContent='Edit Meja';new bootstrap.Modal(document.getElementById('tableModal')).show();}
 </script>
+<!-- Wall QR Modal (Kiosk General) -->
+<div class="modal fade" id="wallQRModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-centered">
+<div class="modal-content">
+<div class="modal-header bg-success text-white">
+    <h5 class="modal-title" style="font-size:1rem;"><i class="bi bi-qr-code me-2"></i>QR Code untuk Dinding (Kiosk)</h5>
+    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+</div>
+<div class="modal-body text-center">
+    <p class="small text-muted">QR ini mengarah ke halaman Kiosk (tanpa meja). Cocok ditempel di dinding, meja kasir, atau pintu masuk.</p>
+    <div id="wallQRDisplay"></div>
+    <div class="mt-3">
+        <a id="wallQRDownload" href="#" download="QR_Kiosk_General.png" class="btn btn-success"><i class="bi bi-download me-1"></i>Download QR Kiosk</a>
+    </div>
+</div>
+</div>
+</div>
+</div>
+
 <!-- QR Modal -->
 <div class="modal fade" id="qrModal" tabindex="-1">
 <div class="modal-dialog modal-dialog-centered">
@@ -135,6 +154,7 @@ function editTable(t){document.getElementById('tblAction').value='edit';document
 
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 <script>
+// Show QR for specific table
 function showQR(token, tableName) {
     const url = window.location.origin + '/?p=dinein&table=' + token;
     document.getElementById('qrTableName').textContent = tableName;
@@ -147,7 +167,6 @@ function showQR(token, tableName) {
         }
         document.getElementById('qrCodeDisplay').appendChild(canvas);
         
-        // Set download link
         const dataUrl = canvas.toDataURL('image/png');
         document.getElementById('qrDownloadLink').href = dataUrl;
         document.getElementById('qrDownloadLink').download = 'QR_' + tableName + '.png';
@@ -155,6 +174,23 @@ function showQR(token, tableName) {
     
     new bootstrap.Modal(document.getElementById('qrModal')).show();
 }
+
+// Show Wall QR (Kiosk General)
+document.getElementById('wallQRModal').addEventListener('shown.bs.modal', function () {
+    const kioskUrl = window.location.origin + '/?p=kiosk';
+    document.getElementById('wallQRDisplay').innerHTML = '';
+    
+    QRCode.toCanvas(kioskUrl, { width: 350, margin: 3 }, function (error, canvas) {
+        if (error) {
+            document.getElementById('wallQRDisplay').innerHTML = '<p class="text-danger">Error generating QR</p>';
+            return;
+        }
+        document.getElementById('wallQRDisplay').appendChild(canvas);
+        
+        const dataUrl = canvas.toDataURL('image/png');
+        document.getElementById('wallQRDownload').href = dataUrl;
+    });
+});
 </script>
 
 <?php include __DIR__ . '/../includes/footer.php'; ?>
