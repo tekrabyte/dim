@@ -137,7 +137,11 @@ include __DIR__ . '/../includes/sidebar.php';
         <div class="wa-products" id="posGrid">
             <?php foreach ($products as $p): ?>
             <div class="wa-product <?= $p['stock']<=0?'out':'' ?>" data-id="<?= $p['id'] ?>" data-name="<?= sanitize($p['name']) ?>" data-price="<?= $p['price'] ?>" data-stock="<?= $p['stock'] ?>" data-cat="<?= $p['category_id'] ?>" onclick="posAdd(this)">
+                <?php if(!empty($p['image_url'])): ?>
+                <img src="<?= $p['image_url'] ?>" alt="<?= sanitize($p['name']) ?>" class="p-icon" style="width:44px;height:44px;object-fit:cover;border-radius:10px;">
+                <?php else: ?>
                 <div class="p-icon"><i class="bi <?= sanitize($p['cat_icon'] ?? 'bi-box-seam') ?>"></i></div>
+                <?php endif; ?>
                 <div class="p-info">
                     <div class="p-name"><?= sanitize($p['name']) ?></div>
                     <div class="p-meta">Stok: <?= $p['stock'] ?></div>
