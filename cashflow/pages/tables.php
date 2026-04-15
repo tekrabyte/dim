@@ -54,7 +54,10 @@ include __DIR__ . '/../includes/sidebar.php';
 ?>
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h4 class="mb-0"><i class="bi bi-layout-wtf me-2"></i>Table Management</h4>
-    <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#tableModal" onclick="resetTableForm()"><i class="bi bi-plus-lg me-1"></i>Tambah Meja</button>
+    <div>
+        <button class="btn btn-success btn-sm me-2" data-bs-toggle="modal" data-bs-target="#wallQRModal"><i class="bi bi-qr-code-scan me-1"></i>QR Dinding</button>
+        <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#tableModal" onclick="resetTableForm()"><i class="bi bi-plus-lg me-1"></i>Tambah Meja</button>
+    </div>
 </div>
 
 <?php
