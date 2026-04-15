@@ -152,59 +152,68 @@ include __DIR__ . '/../includes/sidebar.php';
 
 <!-- Transfer Stock Modal -->
 <div class="modal fade" id="transferModal" tabindex="-1">
-<div class="modal-dialog modal-dialog-centered">
+<div class="modal-dialog modal-dialog-centered modal-lg">
 <div class="modal-content">
 <form method="post">
 <input type="hidden" name="action" value="transfer_stock">
+<input type="hidden" name="product_id" id="selectedProductId">
 <div class="modal-header bg-danger text-white">
     <h5 class="modal-title"><i class="bi bi-arrow-left-right me-2"></i>Transfer Stok Antar Outlet</h5>
     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
 </div>
 <div class="modal-body">
+    <!-- Step 1: Select From Outlet -->
     <div class="mb-3">
-        <label class="form-label">Produk <span class="text-danger">*</span></label>
-        <select name="product_id" id="transferProduct" class="form-select" required onchange="loadProductStock()">
-            <option value="">Pilih Produk</option>
-            <?php
-            $products = $db->query("SELECT id, name, sku FROM products WHERE is_active=1 ORDER BY name")->fetchAll();
-            foreach ($products as $p): ?>
-            <option value="<?= $p['id'] ?>"><?= sanitize($p['name']) ?> (<?= sanitize($p['sku']??'-') ?>)</option>
+        <label class="form-label fw-semibold">1. Pilih Outlet Asal <span class="text-danger">*</span></label>
+        <select name="from_outlet" id="fromOutlet" class="form-select form-select-lg" required onchange="loadOutletProducts()">
+            <option value="">-- Pilih Outlet yang akan ditransfer stoknya --</option>
+            <?php foreach ($outlets as $o): ?>
+            <option value="<?= $o['id'] ?>"><?= sanitize($o['name']) ?></option>
             <?php endforeach; ?>
         </select>
     </div>
-    <div class="row">
-        <div class="col-md-6 mb-3">
-            <label class="form-label">Dari Outlet <span class="text-danger">*</span></label>
-            <select name="from_outlet" id="fromOutlet" class="form-select" required onchange="loadProductStock()">
-                <option value="">Pilih Outlet Asal</option>
-                <?php foreach ($outlets as $o): ?>
-                <option value="<?= $o['id'] ?>"><?= sanitize($o['name']) ?></option>
-                <?php endforeach; ?>
-            </select>
-            <small id="fromStock" class="text-muted"></small>
-        </div>
-        <div class="col-md-6 mb-3">
-            <label class="form-label">Ke Outlet <span class="text-danger">*</span></label>
-            <select name="to_outlet" id="toOutlet" class="form-select" required>
-                <option value="">Pilih Outlet Tujuan</option>
-                <?php foreach ($outlets as $o): ?>
-                <option value="<?= $o['id'] ?>"><?= sanitize($o['name']) ?></option>
-                <?php endforeach; ?>
-            </select>
+    
+    <!-- Step 2: Product List with Stock (Hidden until outlet selected) -->
+    <div id="productListSection" style="display:none;">
+        <label class="form-label fw-semibold">2. Pilih Produk & Lihat Stok <span class="text-danger">*</span></label>
+        <div id="productList" class="border rounded p-2" style="max-height:300px;overflow-y:auto;background:#f8f9fa;">
+            <p class="text-muted text-center">Pilih outlet terlebih dahulu...</p>
         </div>
     </div>
-    <div class="mb-3">
-        <label class="form-label">Jumlah Transfer <span class="text-danger">*</span></label>
-        <input type="number" name="quantity" id="transferQty" class="form-control" min="1" required>
-    </div>
-    <div class="mb-3">
-        <label class="form-label">Catatan</label>
-        <textarea name="notes" class="form-control" rows="2" placeholder="Catatan transfer..."></textarea>
+    
+    <!-- Step 3: Transfer Details (Hidden until product selected) -->
+    <div id="transferDetailsSection" style="display:none;">
+        <hr class="my-3">
+        <div class="alert alert-info mb-3">
+            <strong id="selectedProductName"></strong><br>
+            <small>Stok tersedia: <span id="availableStock" class="fw-bold"></span></small>
+        </div>
+        
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label class="form-label fw-semibold">3. Ke Outlet Tujuan <span class="text-danger">*</span></label>
+                <select name="to_outlet" id="toOutlet" class="form-select" required>
+                    <option value="">Pilih Outlet Tujuan</option>
+                    <?php foreach ($outlets as $o): ?>
+                    <option value="<?= $o['id'] ?>"><?= sanitize($o['name']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label class="form-label fw-semibold">4. Jumlah Transfer <span class="text-danger">*</span></label>
+                <input type="number" name="quantity" id="transferQty" class="form-control" min="1" required placeholder="Masukkan jumlah">
+            </div>
+        </div>
+        
+        <div class="mb-3">
+            <label class="form-label">Catatan (Opsional)</label>
+            <textarea name="notes" class="form-control" rows="2" placeholder="Catatan transfer..."></textarea>
+        </div>
     </div>
 </div>
 <div class="modal-footer">
     <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
-    <button type="submit" class="btn btn-danger"><i class="bi bi-arrow-left-right me-1"></i>Transfer</button>
+    <button type="submit" class="btn btn-danger" id="submitTransferBtn" disabled><i class="bi bi-arrow-left-right me-1"></i>Transfer Stok</button>
 </div>
 </form>
 </div>
@@ -212,23 +221,85 @@ include __DIR__ . '/../includes/sidebar.php';
 </div>
 
 <script>
-function loadProductStock() {
-    const productId = document.getElementById('transferProduct').value;
-    const fromOutlet = document.getElementById('fromOutlet').value;
-    const fromStockEl = document.getElementById('fromStock');
+let productsData = [];
+
+function loadOutletProducts() {
+    const outletId = document.getElementById('fromOutlet').value;
+    const productListSection = document.getElementById('productListSection');
+    const productList = document.getElementById('productList');
+    const transferDetailsSection = document.getElementById('transferDetailsSection');
     
-    if (productId && fromOutlet) {
-        fetch(`?api=get_stock&product_id=${productId}&outlet_id=${fromOutlet}`)
-            .then(r => r.json())
-            .then(data => {
-                fromStockEl.textContent = `Stok tersedia: ${data.stock ?? 0}`;
-                document.getElementById('transferQty').max = data.stock ?? 0;
-            })
-            .catch(() => fromStockEl.textContent = '');
-    } else {
-        fromStockEl.textContent = '';
+    // Reset
+    transferDetailsSection.style.display = 'none';
+    document.getElementById('submitTransferBtn').disabled = true;
+    
+    if (!outletId) {
+        productListSection.style.display = 'none';
+        return;
     }
+    
+    productListSection.style.display = 'block';
+    productList.innerHTML = '<p class="text-center text-muted">Loading...</p>';
+    
+    fetch(`?api=get_outlet_products&outlet_id=${outletId}`)
+        .then(r => r.json())
+        .then(data => {
+            productsData = data.products || [];
+            
+            if (productsData.length === 0) {
+                productList.innerHTML = '<p class="text-center text-muted">Tidak ada produk dengan stok di outlet ini</p>';
+                return;
+            }
+            
+            let html = '<div class="list-group list-group-flush">';
+            productsData.forEach(p => {
+                const stockBadge = p.stock > 10 ? 'bg-success' : (p.stock > 0 ? 'bg-warning text-dark' : 'bg-danger');
+                html += `
+                    <div class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" 
+                         style="cursor:pointer;" 
+                         onclick="selectProduct(${p.id}, '${p.name.replace(/'/g, "\\'")}', ${p.stock})"
+                         ${p.stock === 0 ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : ''}>
+                        <div>
+                            <strong>${p.name}</strong>
+                            <br><small class="text-muted">SKU: ${p.sku || '-'} | Kategori: ${p.category || '-'}</small>
+                        </div>
+                        <span class="badge ${stockBadge} rounded-pill">${p.stock} unit</span>
+                    </div>
+                `;
+            });
+            html += '</div>';
+            productList.innerHTML = html;
+        })
+        .catch(err => {
+            productList.innerHTML = '<p class="text-center text-danger">Error loading products</p>';
+            console.error(err);
+        });
 }
+
+function selectProduct(productId, productName, stock) {
+    if (stock === 0) return;
+    
+    document.getElementById('selectedProductId').value = productId;
+    document.getElementById('selectedProductName').textContent = productName;
+    document.getElementById('availableStock').textContent = stock + ' unit';
+    document.getElementById('transferQty').max = stock;
+    document.getElementById('transferQty').value = '';
+    document.getElementById('toOutlet').value = '';
+    
+    document.getElementById('transferDetailsSection').style.display = 'block';
+    document.getElementById('submitTransferBtn').disabled = false;
+    
+    // Scroll to details
+    document.getElementById('transferDetailsSection').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// Reset modal on close
+document.getElementById('transferModal').addEventListener('hidden.bs.modal', function () {
+    document.getElementById('fromOutlet').value = '';
+    document.getElementById('productListSection').style.display = 'none';
+    document.getElementById('transferDetailsSection').style.display = 'none';
+    document.getElementById('submitTransferBtn').disabled = true;
+});
 </script>
 
 <?php include __DIR__ . '/../includes/footer.php'; ?>
