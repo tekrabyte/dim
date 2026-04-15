@@ -1,0 +1,89 @@
+/* Global Mobile-First Responsive Fixes */
+* { 
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; 
+    box-sizing: border-box; 
+}
+
+/* Mobile-friendly font sizes */
+body { 
+    font-size: 14px; 
+    line-height: 1.5;
+}
+
+h1 { font-size: 1.5rem; } /* 24px */
+h2 { font-size: 1.25rem; } /* 20px */
+h3 { font-size: 1.1rem; } /* 17.6px */
+h4 { font-size: 1rem; } /* 16px */
+h5 { font-size: 0.9rem; } /* 14.4px */
+h6 { font-size: 0.85rem; } /* 13.6px */
+
+.small, small { font-size: 0.8rem; } /* 12.8px */
+
+/* Buttons */
+.btn { 
+    font-size: 0.875rem;
+    padding: 0.5rem 1rem;
+}
+.btn-lg { 
+    font-size: 1rem;
+    padding: 0.75rem 1.5rem;
+}
+.btn-sm { 
+    font-size: 0.75rem;
+    padding: 0.375rem 0.75rem;
+}
+
+/* Form inputs */
+.form-control, .form-select {
+    font-size: 0.875rem;
+    padding: 0.5rem 0.75rem;
+}
+.form-control-sm, .form-select-sm {
+    font-size: 0.75rem;
+    padding: 0.375rem 0.5rem;
+}
+
+/* Cards */
+.card-body {
+    padding: 1rem;
+}
+.card-title {
+    font-size: 1rem;
+    margin-bottom: 0.5rem;
+}
+
+/* Badges */
+.badge {
+    font-size: 0.7rem;
+    padding: 0.35em 0.65em;
+}
+
+/* Tables */
+.table {
+    font-size: 0.85rem;
+}
+.table-sm {
+    font-size: 0.75rem;
+}
+
+/* Modals */
+.modal-title {
+    font-size: 1.1rem;
+}
+.modal-body {
+    font-size: 0.875rem;
+}
+
+/* Desktop improvements */
+@media (min-width: 768px) {
+    body { font-size: 15px; }
+    h1 { font-size: 2rem; }
+    h2 { font-size: 1.5rem; }
+    .btn { font-size: 0.9rem; }
+    .form-control, .form-select { font-size: 0.9rem; }
+}
+
+@media (min-width: 1200px) {
+    body { font-size: 16px; }
+    h1 { font-size: 2.25rem; }
+}
