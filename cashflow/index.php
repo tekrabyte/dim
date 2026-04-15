@@ -44,9 +44,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 }
 
 $page = preg_replace('/[^a-z_]/', '', $_GET['p'] ?? '');
-if (empty($page)) $page = isLoggedIn() ? 'dashboard' : 'login';
+if (empty($page)) $page = 'kiosk'; // Default to kiosk for public access
 
-// Login page (no auth required)
+// Login page (admin/staff access)
 if ($page === 'login') {
     if (isLoggedIn()) {
         header('Location: ?p=dashboard');
@@ -57,7 +57,7 @@ if ($page === 'login') {
 }
 
 // Public pages (no auth required): kiosk, dinein, takeaway, customer_login, customer_orders
-$publicPages = ['kiosk', 'dinein', 'takeaway', 'customer_login', 'customer_orders'];
+$publicPages = ['kiosk', 'dinein', 'takeaway', 'customer_login', 'customer_orders', 'login'];
 if (!in_array($page, $publicPages)) {
     requireLogin();
 }
