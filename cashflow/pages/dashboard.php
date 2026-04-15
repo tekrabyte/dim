@@ -1,305 +1,427 @@
 <?php
 $pageTitle = 'Dasbor';
 $db = getDB();
+$user = getCurrentUser();
+$userRole = $user['role'];
+$userOutletId = $user['outlet_id'] ?? null;
+$isAdmin = in_array($userRole, ['owner','admin','manager']);
 
-$filter = $_GET['filter'] ?? 'monthly';
-[$dateFrom, $dateTo] = getDateRange($filter);
-$outletId = (int)($_GET['outlet'] ?? 0);
+// Date filter
+$filterPeriod = $_GET['period'] ?? 'monthly';
+$filterOutlet = $_GET['outlet'] ?? '';
+list($dateFrom, $dateTo) = getDateRange($filterPeriod);
+if (!empty($_GET['from'])) $dateFrom = $_GET['from'];
+if (!empty($_GET['to']))   $dateTo   = $_GET['to'];
 
-// Build outlet condition
-$outletCond = $outletId ? " AND t.outlet_id = :outlet_id " : "";
+// Kasir locked to own outlet
+if (!$isAdmin && $userOutletId) {
+    $filterOutlet = $userOutletId;
+}
+
 $params = [':from' => $dateFrom, ':to' => $dateTo];
-if ($outletId) $params[':outlet_id'] = $outletId;
+$outletCond = '';
+if ($filterOutlet) {
+    $outletCond = ' AND t.outlet_id = :outlet';
+    $params[':outlet'] = $filterOutlet;
+}
+$outletCondPO = str_replace('t.outlet_id', 'po.outlet_id', $outletCond);
+$paramsPO = $params;
 
-// Summary totals (with fee breakdown for accuracy)
-$summaryQ = $db->prepare("
+// ===== CASHFLOW Summary =====
+$sumQ = $db->prepare("
     SELECT
-        SUM(CASE WHEN type='income'  THEN amount ELSE 0 END) AS total_income,
+        SUM(CASE WHEN type='income' THEN amount ELSE 0 END) AS total_income,
         SUM(CASE WHEN type='expense' THEN amount ELSE 0 END) AS total_expense,
-        SUM(CASE WHEN type='income'  THEN COALESCE(fee_amount,0) ELSE 0 END) AS income_fee,
-        SUM(CASE WHEN type='expense' THEN COALESCE(fee_amount,0) ELSE 0 END) AS expense_fee
+        SUM(CASE WHEN type='income' THEN COALESCE(fee_amount,0) ELSE 0 END) AS income_fee
     FROM transactions t
-    WHERE transaction_date BETWEEN :from AND :to
-    $outletCond
+    WHERE transaction_date BETWEEN :from AND :to $outletCond
 ");
-$summaryQ->execute($params);
-$summary = $summaryQ->fetch();
-$totalIncome  = (float)($summary['total_income']  ?? 0);
-$totalExpense = (float)($summary['total_expense'] ?? 0);
-$incomeFee    = (float)($summary['income_fee']    ?? 0);
-$expenseFee   = (float)($summary['expense_fee']   ?? 0);
-$totalFee     = $incomeFee + $expenseFee;
-$incomeNet    = $totalIncome - $incomeFee;
-$netBalance   = $incomeNet - $totalExpense;
+$sumQ->execute($params);
+$cf = $sumQ->fetch();
+$cfIncome  = (float)($cf['total_income']  ?? 0);
+$cfExpense = (float)($cf['total_expense'] ?? 0);
+$cfFee     = (float)($cf['income_fee']    ?? 0);
+$cfNet     = ($cfIncome - $cfFee) - $cfExpense;
 
-// Last 6 months chart data
-$monthlyQ = $db->query("
-    SELECT DATE_FORMAT(transaction_date,'%Y-%m') AS month,
-           SUM(CASE WHEN type='income'  THEN amount ELSE 0 END) AS income,
-           SUM(CASE WHEN type='expense' THEN amount ELSE 0 END) AS expense
-    FROM transactions
-    WHERE transaction_date >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH)
+// ===== POS Summary =====
+$posQ = $db->prepare("
+    SELECT COUNT(*) as order_count, COALESCE(SUM(total),0) as revenue, COALESCE(AVG(total),0) as avg_order
+    FROM pos_orders po
+    WHERE DATE(po.created_at) BETWEEN :from AND :to AND po.status='completed' $outletCondPO
+");
+$posQ->execute($paramsPO);
+$pos = $posQ->fetch();
+
+// ===== Today's POS Quick Stats =====
+$today = date('Y-m-d');
+$todayParams = [':today' => $today];
+$todayOutlet = '';
+if ($filterOutlet) { $todayOutlet = ' AND po.outlet_id = :outlet'; $todayParams[':outlet'] = $filterOutlet; }
+$todayQ = $db->prepare("SELECT COUNT(*) as cnt, COALESCE(SUM(total),0) as rev FROM pos_orders po WHERE DATE(po.created_at)=:today AND po.status='completed' $todayOutlet");
+$todayQ->execute($todayParams);
+$todayStat = $todayQ->fetch();
+
+// ===== Low Stock Alert =====
+$lowStockCond = '';
+$lowStockParams = [];
+if ($filterOutlet) { $lowStockCond = 'AND ps.outlet_id = ?'; $lowStockParams[] = $filterOutlet; }
+$lowStockQ = $db->prepare("
+    SELECT p.name, ps.stock, ps.min_stock, o.name as outlet_name
+    FROM product_stock ps
+    JOIN products p ON ps.product_id = p.id AND p.is_active=1
+    JOIN outlets o ON ps.outlet_id = o.id
+    WHERE ps.stock <= ps.min_stock $lowStockCond
+    ORDER BY ps.stock ASC LIMIT 10
+");
+$lowStockQ->execute($lowStockParams);
+$lowStock = $lowStockQ->fetchAll();
+
+// ===== POS Top Products =====
+$topQ = $db->prepare("
+    SELECT oi.product_name, SUM(oi.quantity) as qty, SUM(oi.subtotal) as rev
+    FROM pos_order_items oi
+    JOIN pos_orders po ON oi.order_id = po.id
+    WHERE DATE(po.created_at) BETWEEN :from AND :to AND po.status='completed' $outletCondPO
+    GROUP BY oi.product_name ORDER BY qty DESC LIMIT 5
+");
+$topQ->execute($paramsPO);
+$topProducts = $topQ->fetchAll();
+
+// ===== Monthly Trend =====
+$monthlyParams = [':mfrom' => $dateFrom];
+$monthlyOutletCond = '';
+if ($filterOutlet) { $monthlyOutletCond = ' AND t.outlet_id = :moutlet'; $monthlyParams[':moutlet'] = $filterOutlet; }
+$monthlyQ = $db->prepare("
+    SELECT DATE_FORMAT(t.transaction_date, '%Y-%m') AS month,
+        SUM(CASE WHEN type='income' THEN amount ELSE 0 END) AS income,
+        SUM(CASE WHEN type='expense' THEN amount ELSE 0 END) AS expense
+    FROM transactions t
+    WHERE t.transaction_date >= DATE_SUB(:mfrom, INTERVAL 5 MONTH) $monthlyOutletCond
     GROUP BY month ORDER BY month
 ");
+$monthlyQ->execute($monthlyParams);
 $monthly = $monthlyQ->fetchAll();
 
-// Payment method breakdown
+// ===== POS by Payment Method =====
 $pmQ = $db->prepare("
-    SELECT pm.name, SUM(t.amount) AS total
-    FROM transactions t
-    LEFT JOIN payment_methods pm ON pm.id = t.payment_method_id
-    WHERE t.transaction_date BETWEEN :from AND :to AND t.type='income'
-    $outletCond
-    GROUP BY pm.name ORDER BY total DESC LIMIT 7
+    SELECT pm.name, COUNT(*) as cnt, SUM(po.total) as total
+    FROM pos_orders po
+    LEFT JOIN payment_methods pm ON po.payment_method_id = pm.id
+    WHERE DATE(po.created_at) BETWEEN :from AND :to AND po.status='completed' $outletCondPO
+    GROUP BY pm.name ORDER BY total DESC
 ");
-$pmQ->execute($params);
+$pmQ->execute($paramsPO);
 $pmBreakdown = $pmQ->fetchAll();
 
-// Outlet breakdown
-$obQ = $db->prepare("
-    SELECT o.name, SUM(t.amount) AS total
-    FROM transactions t
-    LEFT JOIN outlets o ON o.id = t.outlet_id
-    WHERE t.transaction_date BETWEEN :from AND :to AND t.type='income'
-    GROUP BY o.name ORDER BY total DESC
-");
-$obQ->execute([':from' => $dateFrom, ':to' => $dateTo]);
-$outletBreakdown = $obQ->fetchAll();
-
-// Recent 8 transactions
+// ===== Recent POS Orders =====
+$recentParams = [];
+$recentCond = '';
+if ($filterOutlet) { $recentCond = 'AND po.outlet_id = ?'; $recentParams[] = $filterOutlet; }
 $recentQ = $db->prepare("
-    SELECT t.*, c.name AS category_name, pm.name AS payment_name, o.name AS outlet_name
-    FROM transactions t
-    LEFT JOIN categories c ON c.id = t.category_id
-    LEFT JOIN payment_methods pm ON pm.id = t.payment_method_id
-    LEFT JOIN outlets o ON o.id = t.outlet_id
-    WHERE t.transaction_date BETWEEN :from AND :to $outletCond
-    ORDER BY t.transaction_date DESC, t.transaction_time DESC LIMIT 8
+    SELECT po.*, o.name as outlet_name, pm.name as pm_name, u.full_name as staff_name
+    FROM pos_orders po
+    LEFT JOIN outlets o ON po.outlet_id = o.id
+    LEFT JOIN payment_methods pm ON po.payment_method_id = pm.id
+    LEFT JOIN users u ON po.staff_id = u.id
+    WHERE 1=1 $recentCond
+    ORDER BY po.created_at DESC LIMIT 8
 ");
-$recentQ->execute($params);
-$recentTx = $recentQ->fetchAll();
+$recentQ->execute($recentParams);
+$recentOrders = $recentQ->fetchAll();
+
+// ===== Pending Kiosk Orders =====
+$pendingParams = [];
+$pendingCond = '';
+if ($filterOutlet) { $pendingCond = 'AND po.outlet_id = ?'; $pendingParams[] = $filterOutlet; }
+$pendingQ = $db->prepare("
+    SELECT po.*, o.name as outlet_name
+    FROM pos_orders po LEFT JOIN outlets o ON po.outlet_id = o.id
+    WHERE po.status IN ('pending','processing','ready') $pendingCond
+    ORDER BY po.created_at ASC
+");
+$pendingQ->execute($pendingParams);
+$pendingOrders = $pendingQ->fetchAll();
+
+// ===== Revenue per Outlet =====
+$outletRevQ = $db->prepare("
+    SELECT o.name, COALESCE(SUM(po.total),0) as revenue, COUNT(po.id) as orders
+    FROM outlets o
+    LEFT JOIN pos_orders po ON o.id = po.outlet_id AND DATE(po.created_at) BETWEEN :from AND :to AND po.status='completed'
+    WHERE o.is_active=1
+    GROUP BY o.id ORDER BY revenue DESC
+");
+$outletRevQ->execute([':from'=>$dateFrom, ':to'=>$dateTo]);
+$outletRev = $outletRevQ->fetchAll();
 
 $outlets = getOutlets();
+
 include __DIR__ . '/../includes/header.php';
 include __DIR__ . '/../includes/sidebar.php';
 ?>
 
-<!-- Filter Bar -->
-<div class="filter-bar d-flex flex-wrap gap-3 align-items-center mb-4 no-print">
-    <form method="GET" action="?" class="d-flex flex-wrap gap-2 w-100 align-items-center">
+<!-- Period Filter -->
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3 no-print">
+    <form class="d-flex flex-wrap gap-2 align-items-center">
         <input type="hidden" name="p" value="dashboard">
-        <div class="d-flex gap-1" data-testid="filter-period">
-            <?php foreach (['daily'=>'Harian','weekly'=>'Mingguan','monthly'=>'Bulanan'] as $k=>$v): ?>
-            <button type="submit" name="filter" value="<?= $k ?>"
-                class="btn btn-sm <?= $filter===$k ? 'btn-danger' : 'btn-outline-secondary' ?>"
-                data-testid="filter-<?= $k ?>">
-                <?= $v ?>
-            </button>
-            <?php endforeach; ?>
+        <div class="btn-group btn-group-sm">
+            <a href="?p=dashboard&period=daily<?= $filterOutlet?'&outlet='.$filterOutlet:'' ?>" class="btn <?= $filterPeriod==='daily'?'btn-danger':'btn-outline-secondary' ?>">Harian</a>
+            <a href="?p=dashboard&period=weekly<?= $filterOutlet?'&outlet='.$filterOutlet:'' ?>" class="btn <?= $filterPeriod==='weekly'?'btn-danger':'btn-outline-secondary' ?>">Mingguan</a>
+            <a href="?p=dashboard&period=monthly<?= $filterOutlet?'&outlet='.$filterOutlet:'' ?>" class="btn <?= $filterPeriod==='monthly'?'btn-danger':'btn-outline-secondary' ?>">Bulanan</a>
         </div>
-        <select name="outlet" class="form-select form-select-sm" style="max-width:180px" onchange="this.form.submit()" data-testid="filter-outlet">
-            <option value="0">Semua Outlet</option>
+        <?php if ($isAdmin): ?>
+        <select name="outlet" class="form-select form-select-sm" style="width:170px" onchange="this.form.submit()">
+            <option value="">Semua Outlet</option>
             <?php foreach ($outlets as $o): ?>
-            <option value="<?= $o['id'] ?>" <?= $outletId==(int)$o['id']?'selected':'' ?>><?= sanitize($o['name']) ?></option>
+            <option value="<?= $o['id'] ?>" <?= $filterOutlet == $o['id']?'selected':'' ?>><?= sanitize($o['name']) ?></option>
             <?php endforeach; ?>
         </select>
-        <span class="text-muted small ms-auto">
-            <i class="bi bi-calendar3 me-1"></i>
-            <?= formatDate($dateFrom) ?> - <?= formatDate($dateTo) ?>
-        </span>
+        <?php endif; ?>
+        <span class="text-muted small"><i class="bi bi-calendar3 me-1"></i><?= formatDate($dateFrom) ?> - <?= formatDate($dateTo) ?></span>
     </form>
 </div>
 
-<!-- Summary Cards -->
-<div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-4">
-        <div class="card summary-card shadow-sm">
-            <div class="card-body d-flex align-items-center gap-3">
-                <div class="summary-icon" style="background:#D1FAE5;color:#059669;">
-                    <i class="bi bi-arrow-down-circle-fill"></i>
-                </div>
-                <div>
-                    <div class="summary-label">Total Pemasukan</div>
-                    <div class="summary-value text-success" data-testid="total-income"><?= formatRupiah($totalIncome) ?></div>
-                    <?php if ($incomeFee > 0): ?>
-                    <div class="summary-sub" style="color:#92400E;">Fee: -<?= formatRupiah($incomeFee) ?></div>
-                    <div class="summary-sub" style="color:#059669;font-weight:600;">Bersih: <?= formatRupiah($incomeNet) ?></div>
-                    <?php endif; ?>
-                </div>
+<!-- TODAY Quick Stats Row -->
+<div class="row g-2 mb-3">
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm border-start border-4 border-danger">
+            <div class="card-body py-2 px-3">
+                <div class="small text-muted">Penjualan Hari Ini</div>
+                <div class="h5 fw-bold text-danger mb-0"><?= formatRupiah($todayStat['rev']) ?></div>
+                <small class="text-muted"><?= (int)$todayStat['cnt'] ?> pesanan</small>
             </div>
         </div>
     </div>
-    <div class="col-sm-6 col-xl-4">
-        <div class="card summary-card shadow-sm">
-            <div class="card-body d-flex align-items-center gap-3">
-                <div class="summary-icon" style="background:#FEE2E2;color:#DC2626;">
-                    <i class="bi bi-arrow-up-circle-fill"></i>
-                </div>
-                <div>
-                    <div class="summary-label">Total Pengeluaran</div>
-                    <div class="summary-value text-danger" data-testid="total-expense"><?= formatRupiah($totalExpense) ?></div>
-                </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm border-start border-4 border-success">
+            <div class="card-body py-2 px-3">
+                <div class="small text-muted">Revenue Periode</div>
+                <div class="h5 fw-bold text-success mb-0"><?= formatRupiah($pos['revenue']) ?></div>
+                <small class="text-muted"><?= (int)$pos['order_count'] ?> order | avg <?= formatRupiah($pos['avg_order']) ?></small>
             </div>
         </div>
     </div>
-    <div class="col-sm-12 col-xl-4">
-        <div class="card summary-card shadow-sm">
-            <div class="card-body d-flex align-items-center gap-3">
-                <div class="summary-icon" style="background:<?= $netBalance>=0?'#DBEAFE':'#FEE2E2' ?>;color:<?= $netBalance>=0?'#1D4ED8':'#DC2626' ?>;">
-                    <i class="bi bi-wallet2"></i>
-                </div>
-                <div>
-                    <div class="summary-label">Saldo Bersih</div>
-                    <div class="summary-value <?= $netBalance>=0?'text-primary':'text-danger' ?>" data-testid="net-balance"><?= formatRupiah($netBalance) ?></div>
-                    <div class="summary-sub">
-                        <?= $netBalance >= 0 ? '<i class="bi bi-check-circle text-success"></i> Surplus' : '<i class="bi bi-exclamation-circle text-danger"></i> Defisit' ?>
-                        <?php if ($totalFee > 0): ?>
-                        <span style="color:#92400E;margin-left:0.5rem;">Total Fee: <?= formatRupiah($totalFee) ?></span>
-                        <?php endif; ?>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm border-start border-4 border-primary">
+            <div class="card-body py-2 px-3">
+                <div class="small text-muted">Cashflow Bersih</div>
+                <div class="h5 fw-bold <?= $cfNet>=0?'text-primary':'text-danger' ?> mb-0"><?= formatRupiah($cfNet) ?></div>
+                <small class="text-muted">In: <?= formatRupiah($cfIncome) ?> | Out: <?= formatRupiah($cfExpense) ?></small>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm border-start border-4 border-warning">
+            <div class="card-body py-2 px-3">
+                <div class="small text-muted">Antrian Pending</div>
+                <div class="h5 fw-bold text-warning mb-0"><?= count($pendingOrders) ?></div>
+                <small class="text-muted">pesanan belum selesai</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Pending Orders Alert -->
+<?php if (!empty($pendingOrders)): ?>
+<div class="card shadow-sm border-warning mb-3">
+    <div class="card-header bg-warning bg-opacity-10 d-flex justify-content-between">
+        <h6 class="mb-0 text-warning"><i class="bi bi-bell-fill me-2"></i>Pesanan Menunggu (<?= count($pendingOrders) ?>)</h6>
+    </div>
+    <div class="table-responsive">
+    <table class="table table-sm mb-0">
+        <thead><tr><th>Order</th><th>Outlet</th><th>Tipe</th><th>Total</th><th>Status</th><th>Waktu</th><th>Aksi</th></tr></thead>
+        <tbody>
+        <?php foreach ($pendingOrders as $po): ?>
+        <tr>
+            <td><code><?= sanitize($po['order_number']) ?></code></td>
+            <td><?= sanitize($po['outlet_name'] ?? '') ?></td>
+            <td><span class="badge bg-light text-dark"><?= $po['order_type'] ?></span></td>
+            <td class="fw-semibold"><?= formatRupiah($po['total']) ?></td>
+            <td>
+                <?php
+                $stColors = ['pending'=>'bg-warning text-dark','processing'=>'bg-info','ready'=>'bg-primary'];
+                ?>
+                <span class="badge <?= $stColors[$po['status']] ?? 'bg-secondary' ?>"><?= ucfirst($po['status']) ?></span>
+            </td>
+            <td><?= date('H:i', strtotime($po['created_at'])) ?></td>
+            <td>
+                <?php if ($po['status'] === 'pending'): ?>
+                <form method="post" action="?p=dashboard" class="d-inline">
+                    <input type="hidden" name="order_action" value="process">
+                    <input type="hidden" name="order_id" value="<?= $po['id'] ?>">
+                    <button class="btn btn-sm btn-outline-info"><i class="bi bi-play"></i> Proses</button>
+                </form>
+                <?php elseif ($po['status'] === 'processing'): ?>
+                <form method="post" action="?p=dashboard" class="d-inline">
+                    <input type="hidden" name="order_action" value="ready">
+                    <input type="hidden" name="order_id" value="<?= $po['id'] ?>">
+                    <button class="btn btn-sm btn-outline-primary"><i class="bi bi-check"></i> Siap</button>
+                </form>
+                <?php elseif ($po['status'] === 'ready'): ?>
+                <form method="post" action="?p=dashboard" class="d-inline">
+                    <input type="hidden" name="order_action" value="complete">
+                    <input type="hidden" name="order_id" value="<?= $po['id'] ?>">
+                    <button class="btn btn-sm btn-outline-success"><i class="bi bi-check-all"></i> Selesai</button>
+                </form>
+                <?php endif; ?>
+            </td>
+        </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+    </div>
+</div>
+<?php endif; ?>
+
+<div class="row g-3 mb-3">
+    <!-- Trend Chart -->
+    <div class="col-lg-8">
+        <div class="card shadow-sm h-100">
+            <div class="card-header"><h6 class="mb-0"><i class="bi bi-bar-chart-fill me-2 text-danger"></i>Trend Cashflow</h6></div>
+            <div class="card-body" style="height:280px">
+                <canvas id="trendChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <!-- Top Products -->
+    <div class="col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header"><h6 class="mb-0"><i class="bi bi-trophy-fill me-2 text-warning"></i>Top Produk</h6></div>
+            <div class="list-group list-group-flush">
+                <?php foreach ($topProducts as $i => $tp): ?>
+                <div class="list-group-item d-flex justify-content-between">
+                    <div>
+                        <span class="badge bg-danger me-1"><?= $i+1 ?></span>
+                        <span class="fw-semibold small"><?= sanitize($tp['product_name']) ?></span>
+                    </div>
+                    <div class="text-end">
+                        <div class="fw-bold small"><?= $tp['qty'] ?>x</div>
+                        <div class="text-muted" style="font-size:0.7rem"><?= formatRupiah($tp['rev']) ?></div>
                     </div>
                 </div>
+                <?php endforeach; ?>
+                <?php if (empty($topProducts)): ?>
+                <div class="list-group-item text-muted text-center small">Belum ada data penjualan</div>
+                <?php endif; ?>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Charts Row -->
-<div class="row g-3 mb-4">
-    <div class="col-lg-7">
-        <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-bar-chart-fill me-2 text-danger"></i>Trend 6 Bulan Terakhir</span>
-            </div>
-            <div class="card-body">
-                <div class="chart-container">
-                    <canvas id="trendChart"></canvas>
+<div class="row g-3 mb-3">
+    <!-- Revenue per Outlet -->
+    <div class="col-md-4">
+        <div class="card shadow-sm">
+            <div class="card-header"><h6 class="mb-0"><i class="bi bi-shop me-2"></i>Revenue per Outlet</h6></div>
+            <div class="list-group list-group-flush">
+                <?php foreach ($outletRev as $or): ?>
+                <div class="list-group-item d-flex justify-content-between">
+                    <span><?= sanitize($or['name']) ?></span>
+                    <div class="text-end">
+                        <div class="fw-bold text-success"><?= formatRupiah($or['revenue']) ?></div>
+                        <small class="text-muted"><?= $or['orders'] ?> order</small>
+                    </div>
                 </div>
+                <?php endforeach; ?>
             </div>
         </div>
     </div>
-    <div class="col-lg-5">
-        <div class="card">
-            <div class="card-header">
-                <i class="bi bi-pie-chart-fill me-2 text-danger"></i>Pemasukan per Metode Bayar
+    <!-- Payment Methods Pie -->
+    <div class="col-md-4">
+        <div class="card shadow-sm">
+            <div class="card-header"><h6 class="mb-0"><i class="bi bi-credit-card me-2"></i>Metode Bayar</h6></div>
+            <div class="card-body" style="height:220px">
+                <canvas id="pmChart"></canvas>
             </div>
-            <div class="card-body">
-                <div class="chart-container">
-                    <canvas id="pmChart"></canvas>
+        </div>
+    </div>
+    <!-- Low Stock Alert -->
+    <div class="col-md-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-warning bg-opacity-10"><h6 class="mb-0"><i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>Stok Rendah</h6></div>
+            <div class="list-group list-group-flush">
+                <?php foreach ($lowStock as $ls): ?>
+                <div class="list-group-item d-flex justify-content-between">
+                    <div>
+                        <span class="fw-semibold small"><?= sanitize($ls['name']) ?></span>
+                        <small class="d-block text-muted"><?= sanitize($ls['outlet_name']) ?></small>
+                    </div>
+                    <span class="badge bg-danger"><?= $ls['stock'] ?>/<?= $ls['min_stock'] ?></span>
                 </div>
+                <?php endforeach; ?>
+                <?php if (empty($lowStock)): ?>
+                <div class="list-group-item text-muted text-center small">Semua stok aman</div>
+                <?php endif; ?>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Outlet & Recent Transactions -->
-<div class="row g-3">
-    <div class="col-lg-5">
-        <div class="card h-100">
-            <div class="card-header"><i class="bi bi-shop me-2 text-danger"></i>Pemasukan per Outlet</div>
-            <div class="card-body p-0">
-                <table class="table table-hover mb-0">
-                    <thead><tr><th>Outlet</th><th class="text-end">Total</th></tr></thead>
-                    <tbody>
-                    <?php if (empty($outletBreakdown)): ?>
-                    <tr><td colspan="2" class="text-center text-muted py-3">Tidak ada data</td></tr>
-                    <?php else: ?>
-                    <?php foreach ($outletBreakdown as $ob): ?>
-                    <tr>
-                        <td><?= sanitize($ob['name'] ?? 'Tanpa Outlet') ?></td>
-                        <td class="text-end fw-semibold text-success"><?= formatRupiah($ob['total']) ?></td>
-                    </tr>
-                    <?php endforeach; ?>
-                    <?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
-        </div>
+<!-- Recent POS Orders -->
+<div class="card shadow-sm">
+    <div class="card-header d-flex justify-content-between">
+        <h6 class="mb-0"><i class="bi bi-clock-history me-2"></i>Pesanan Terakhir</h6>
+        <a href="?p=reports" class="btn btn-sm btn-outline-danger">Lihat Report <i class="bi bi-arrow-right"></i></a>
     </div>
-    <div class="col-lg-7">
-        <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-clock-history me-2 text-danger"></i>Transaksi Terbaru</span>
-                <a href="?p=transactions" class="btn btn-sm btn-outline-danger" data-testid="btn-see-all">Lihat Semua</a>
-            </div>
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                <table class="table table-hover mb-0">
-                    <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Metode</th><th class="text-end">Jumlah</th></tr></thead>
-                    <tbody>
-                    <?php if (empty($recentTx)): ?>
-                    <tr><td colspan="4" class="text-center text-muted py-3">Tidak ada transaksi</td></tr>
-                    <?php else: ?>
-                    <?php foreach ($recentTx as $tx): ?>
-                    <tr>
-                        <td class="text-muted small"><?= formatDate($tx['transaction_date']) ?></td>
-                        <td>
-                            <div class="fw-medium" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><?= sanitize($tx['title']) ?></div>
-                            <?php if ($tx['category_name']): ?>
-                            <small class="badge bg-light text-secondary"><?= sanitize($tx['category_name']) ?></small>
-                            <?php endif; ?>
-                        </td>
-                        <td><small class="text-muted"><?= sanitize($tx['payment_name'] ?? '-') ?></small></td>
-                        <td class="text-end fw-semibold <?= $tx['type']==='income'?'text-success':'text-danger' ?>">
-                            <?= $tx['type']==='income'?'+':'-' ?><?= formatRupiah($tx['amount']) ?>
-                            <?php if (!empty($tx['fee_amount']) && $tx['fee_amount'] > 0): ?>
-                            <div style="font-size:0.68rem;color:#92400E;font-weight:400;">fee: <?= formatRupiah($tx['fee_amount']) ?></div>
-                            <div class="net-amount-display">Bersih: <?= $tx['type']==='income'?'+':'-' ?><?= formatRupiah($tx['amount'] - $tx['fee_amount']) ?></div>
-                            <?php endif; ?>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                    <?php endif; ?>
-                    </tbody>
-                </table>
-                </div>
-            </div>
-        </div>
+    <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+        <thead class="table-light"><tr><th>Order#</th><th>Outlet</th><th>Kasir</th><th>Tipe</th><th class="text-end">Total</th><th>Bayar</th><th>Status</th><th>Waktu</th></tr></thead>
+        <tbody>
+        <?php foreach ($recentOrders as $ro): ?>
+        <tr>
+            <td><code class="small"><?= sanitize($ro['order_number']) ?></code></td>
+            <td class="small"><?= sanitize($ro['outlet_name'] ?? '-') ?></td>
+            <td class="small"><?= sanitize($ro['staff_name'] ?? '-') ?></td>
+            <td><span class="badge bg-light text-dark"><?= $ro['order_type'] ?></span></td>
+            <td class="text-end fw-semibold"><?= formatRupiah($ro['total']) ?></td>
+            <td class="small"><?= sanitize($ro['pm_name'] ?? '-') ?></td>
+            <td>
+                <?php $sc = ['completed'=>'bg-success','pending'=>'bg-warning text-dark','processing'=>'bg-info','ready'=>'bg-primary','canceled'=>'bg-danger']; ?>
+                <span class="badge <?= $sc[$ro['status']] ?? 'bg-secondary' ?>"><?= ucfirst($ro['status']) ?></span>
+            </td>
+            <td class="small"><?= date('d/m H:i', strtotime($ro['created_at'])) ?></td>
+        </tr>
+        <?php endforeach; ?>
+        <?php if (empty($recentOrders)): ?>
+        <tr><td colspan="8" class="text-center text-muted">Belum ada pesanan</td></tr>
+        <?php endif; ?>
+        </tbody>
+    </table>
     </div>
 </div>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    if (typeof Chart === 'undefined') return;
+
     // Trend Chart
-    const trendLabels = <?= json_encode(array_column($monthly, 'month'), JSON_UNESCAPED_UNICODE) ?>;
-    const trendIncome  = <?= json_encode(array_column($monthly, 'income')) ?>;
-    const trendExpense = <?= json_encode(array_column($monthly, 'expense')) ?>;
+    new Chart(document.getElementById('trendChart'), {
+        type: 'bar',
+        data: {
+            labels: <?= json_encode(array_column($monthly, 'month')) ?>,
+            datasets: [
+                { label: 'Pemasukan', data: <?= json_encode(array_column($monthly, 'income')) ?>, backgroundColor: 'rgba(16,185,129,0.7)', borderRadius: 4 },
+                { label: 'Pengeluaran', data: <?= json_encode(array_column($monthly, 'expense')) ?>, backgroundColor: 'rgba(185,28,28,0.7)', borderRadius: 4 }
+            ]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { position: 'top' } },
+            scales: { y: { ticks: { callback: function(v) { return 'Rp ' + parseInt(v).toLocaleString('id-ID'); } } } }
+        }
+    });
 
-    if (typeof Chart !== 'undefined') {
-        new Chart(document.getElementById('trendChart'), {
-            type: 'bar',
-            data: {
-                labels: trendLabels,
-                datasets: [
-                    { label: 'Pemasukan', data: trendIncome,  backgroundColor: 'rgba(16,185,129,0.7)', borderRadius: 4 },
-                    { label: 'Pengeluaran', data: trendExpense, backgroundColor: 'rgba(185,28,28,0.7)',  borderRadius: 4 }
-                ]
-            },
-            options: {
-                responsive: true, maintainAspectRatio: false,
-                plugins: { legend: { position: 'top' } },
-                scales: {
-                    y: { ticks: { callback: function(v) { return 'Rp ' + parseInt(v).toLocaleString('id-ID'); } } }
-                }
-            }
-        });
-
-        // PM Pie Chart
-        const pmLabels = <?= json_encode(array_column($pmBreakdown, 'name'), JSON_UNESCAPED_UNICODE) ?>;
-        const pmData   = <?= json_encode(array_map('floatval', array_column($pmBreakdown, 'total'))) ?>;
-
+    // PM Pie
+    var pmLabels = <?= json_encode(array_column($pmBreakdown, 'name')) ?>;
+    var pmData = <?= json_encode(array_map('floatval', array_column($pmBreakdown, 'total'))) ?>;
+    if (pmLabels.length > 0) {
         new Chart(document.getElementById('pmChart'), {
             type: 'doughnut',
             data: {
                 labels: pmLabels,
                 datasets: [{ data: pmData, backgroundColor: ['#B91C1C','#EF4444','#F97316','#F59E0B','#10B981','#3B82F6','#8B5CF6'] }]
             },
-            options: {
-                responsive: true, maintainAspectRatio: false,
-                plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
-            }
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } } }
         });
-    } else {
-        console.error('Chart.js not loaded');
     }
 });
 </script>

@@ -56,8 +56,29 @@ if ($page === 'login') {
     exit;
 }
 
-// All other pages require login
-requireLogin();
+// All other pages require login (except kiosk)
+if ($page !== 'kiosk') {
+    requireLogin();
+}
+
+// Handle dashboard order status updates
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['order_action'])) {
+    requireLogin();
+    $orderId = (int)($_POST['order_id'] ?? 0);
+    $orderAction = $_POST['order_action'];
+    $db = getDB();
+    $statusMap = ['process'=>'processing', 'ready'=>'ready', 'complete'=>'completed', 'cancel'=>'canceled'];
+    if (isset($statusMap[$orderAction]) && $orderId > 0) {
+        $db->prepare("UPDATE pos_orders SET status=? WHERE id=?")->execute([$statusMap[$orderAction], $orderId]);
+        // If completing, also update table status
+        if ($orderAction === 'complete') {
+            $tableId = $db->prepare("SELECT table_id FROM pos_orders WHERE id=?")->fetch()['table_id'] ?? null;
+            if ($tableId) $db->prepare("UPDATE `tables` SET status='available' WHERE id=?")->execute([$tableId]);
+        }
+        flash('Status pesanan diupdate!');
+    }
+    header('Location: ?p=dashboard'); exit;
+}
 
 $validPages = [
     'dashboard', 'transactions', 'outlets', 'payment_methods', 'categories', 'users', 'nota',
