@@ -11,16 +11,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $address = trim($_POST['address'] ?? '');
         $phone   = trim($_POST['phone'] ?? '');
         $active  = isset($_POST['is_active']) ? 1 : 0;
+        
+        // Handle QRIS image upload
+        $qrisUrl = null;
+        if (isset($_FILES['qris_image']) && $_FILES['qris_image']['error'] === UPLOAD_ERR_OK) {
+            $allowedTypes = ['image/jpeg', 'image/png', 'image/jpg'];
+            $maxSize = 5 * 1024 * 1024; // 5MB
+            
+            if (in_array($_FILES['qris_image']['type'], $allowedTypes) && $_FILES['qris_image']['size'] <= $maxSize) {
+                $ext = pathinfo($_FILES['qris_image']['name'], PATHINFO_EXTENSION);
+                $filename = 'qris_' . uniqid() . '.' . $ext;
+                $uploadDir = __DIR__ . '/../uploads/qris/';
+                if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
+                $dest = $uploadDir . $filename;
+                
+                if (move_uploaded_file($_FILES['qris_image']['tmp_name'], $dest)) {
+                    $qrisUrl = '/uploads/qris/' . $filename;
+                }
+            }
+        }
 
         if ($name) {
             if ($action === 'add') {
-                $db->prepare("INSERT INTO outlets (name, address, phone, is_active) VALUES (?,?,?,?)")
-                   ->execute([$name, $address, $phone, $active]);
+                if ($qrisUrl) {
+                    $db->prepare("INSERT INTO outlets (name, address, phone, qris_image, is_active) VALUES (?,?,?,?,?)")
+                       ->execute([$name, $address, $phone, $qrisUrl, $active]);
+                } else {
+                    $db->prepare("INSERT INTO outlets (name, address, phone, is_active) VALUES (?,?,?,?)")
+                       ->execute([$name, $address, $phone, $active]);
+                }
                 flash('Outlet berhasil ditambahkan!');
             } else {
                 $id = (int)($_POST['id'] ?? 0);
-                $db->prepare("UPDATE outlets SET name=?, address=?, phone=?, is_active=? WHERE id=?")
-                   ->execute([$name, $address, $phone, $active, $id]);
+                if ($qrisUrl) {
+                    $db->prepare("UPDATE outlets SET name=?, address=?, phone=?, qris_image=?, is_active=? WHERE id=?")
+                       ->execute([$name, $address, $phone, $qrisUrl, $active, $id]);
+                } else {
+                    $db->prepare("UPDATE outlets SET name=?, address=?, phone=?, is_active=? WHERE id=?")
+                       ->execute([$name, $address, $phone, $active, $id]);
+                }
                 flash('Outlet berhasil diperbarui!');
             }
         } else {
@@ -102,7 +131,7 @@ include __DIR__ . '/../includes/sidebar.php';
                 <h5 class="modal-title" id="outletModalTitle"><i class="bi bi-shop me-2 text-danger"></i>Tambah Outlet</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form method="POST">
+            <form method="POST" enctype="multipart/form-data">
                 <input type="hidden" name="action" id="outletAction" value="add">
                 <input type="hidden" name="id" id="outletId" value="">
                 <div class="modal-body">
@@ -117,6 +146,12 @@ include __DIR__ . '/../includes/sidebar.php';
                     <div class="mb-3">
                         <label class="form-label">Telepon</label>
                         <input type="text" name="phone" id="outletPhone" class="form-control" placeholder="e.g. 021-1234567" data-testid="outlet-phone-input">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">QRIS Statis Outlet (Max 5MB)</label>
+                        <input type="file" name="qris_image" id="outletQris" class="form-control" accept="image/*">
+                        <small class="text-muted">Upload QR code statis untuk pembayaran outlet ini</small>
+                        <div id="qrisPreview" class="mt-2"></div>
                     </div>
                     <div class="form-check">
                         <input type="checkbox" name="is_active" id="outletActive" class="form-check-input" value="1" checked data-testid="outlet-active-check">

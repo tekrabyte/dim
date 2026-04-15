@@ -56,8 +56,9 @@ if ($page === 'login') {
     exit;
 }
 
-// All other pages require login (except kiosk)
-if ($page !== 'kiosk') {
+// Public pages (no auth required): kiosk, dinein, takeaway, customer_login, customer_orders
+$publicPages = ['kiosk', 'dinein', 'takeaway', 'customer_login', 'customer_orders'];
+if (!in_array($page, $publicPages)) {
     requireLogin();
 }
 
@@ -82,15 +83,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['order_action'])) {
 
 $validPages = [
     'dashboard', 'transactions', 'outlets', 'payment_methods', 'categories', 'users', 'nota',
-    'products', 'inventory', 'category_brand', 'tables', 'customers', 'reports', 'promos', 'settings_app',
-    'pos', 'kiosk'
+    'products', 'inventory', 'category_brand', 'tables', 'customers', 'reports', 'promos', 'settings_app', 'settings',
+    'pos', 'kiosk', 'dinein', 'takeaway', 'customer_login', 'customer_orders'
 ];
 if (!in_array($page, $validPages)) {
     $page = 'dashboard';
 }
 
 // Admin/Manager-only pages
-$adminPages = ['outlets','payment_methods','categories','users','products','inventory','category_brand','tables','customers','reports','promos','settings_app'];
+$adminPages = ['outlets','payment_methods','categories','users','products','inventory','category_brand','tables','customers','reports','promos','settings_app','settings'];
 if (in_array($page, $adminPages)) {
     requireAdmin();
 }

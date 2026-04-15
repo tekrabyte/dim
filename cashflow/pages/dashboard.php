@@ -6,6 +6,20 @@ $userRole = $user['role'];
 $userOutletId = $user['outlet_id'] ?? null;
 $isAdmin = in_array($userRole, ['owner','admin','manager']);
 
+// Handle order status update
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_order_status') {
+    $orderId = (int)($_POST['order_id'] ?? 0);
+    $newStatus = $_POST['new_status'] ?? '';
+    
+    $validStatuses = ['pending', 'processing', 'ready', 'completed', 'canceled'];
+    if ($orderId > 0 && in_array($newStatus, $validStatuses)) {
+        $db->prepare("UPDATE pos_orders SET status=? WHERE id=?")->execute([$newStatus, $orderId]);
+        flash('Status pesanan berhasil diupdate ke ' . ucfirst($newStatus) . '!');
+    }
+    header('Location: ?p=dashboard'); 
+    exit;
+}
+
 // Date filter
 $filterPeriod = $_GET['period'] ?? 'monthly';
 $filterOutlet = $_GET['outlet'] ?? '';
@@ -364,7 +378,7 @@ include __DIR__ . '/../includes/sidebar.php';
     </div>
     <div class="table-responsive">
     <table class="table table-sm table-hover mb-0">
-        <thead class="table-light"><tr><th>Order#</th><th>Outlet</th><th>Kasir</th><th>Tipe</th><th class="text-end">Total</th><th>Bayar</th><th>Status</th><th>Waktu</th></tr></thead>
+        <thead class="table-light"><tr><th>Order#</th><th>Outlet</th><th>Kasir/Customer</th><th>Tipe</th><th class="text-end">Total</th><th>Bayar</th><th>Status</th><th>Waktu</th><th class="text-center">Aksi</th></tr></thead>
         <tbody>
         <?php foreach ($recentOrders as $ro): ?>
         <tr>
@@ -373,16 +387,40 @@ include __DIR__ . '/../includes/sidebar.php';
             <td class="small"><?= sanitize($ro['staff_name'] ?? '-') ?></td>
             <td><span class="badge bg-light text-dark"><?= $ro['order_type'] ?></span></td>
             <td class="text-end fw-semibold"><?= formatRupiah($ro['total']) ?></td>
-            <td class="small"><?= sanitize($ro['pm_name'] ?? '-') ?></td>
+            <td class="small">
+                <?= sanitize($ro['pm_name'] ?? '-') ?>
+                <?php if ($ro['payment_proof']): ?>
+                <a href="<?= $ro['payment_proof'] ?>" target="_blank" class="badge bg-info text-decoration-none" title="Lihat Bukti"><i class="bi bi-image"></i></a>
+                <?php endif; ?>
+            </td>
             <td>
                 <?php $sc = ['completed'=>'bg-success','pending'=>'bg-warning text-dark','processing'=>'bg-info','ready'=>'bg-primary','canceled'=>'bg-danger']; ?>
                 <span class="badge <?= $sc[$ro['status']] ?? 'bg-secondary' ?>"><?= ucfirst($ro['status']) ?></span>
             </td>
             <td class="small"><?= date('d/m H:i', strtotime($ro['created_at'])) ?></td>
+            <td class="text-center">
+                <?php if ($ro['status'] !== 'completed' && $ro['status'] !== 'canceled'): ?>
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown"><i class="bi bi-gear"></i></button>
+                    <ul class="dropdown-menu">
+                        <?php if ($ro['status'] === 'pending'): ?>
+                        <li><a class="dropdown-item" href="#" onclick="updateOrderStatus(<?= $ro['id'] ?>, 'processing')"><i class="bi bi-arrow-repeat text-info"></i> Proses</a></li>
+                        <li><a class="dropdown-item text-danger" href="#" onclick="updateOrderStatus(<?= $ro['id'] ?>, 'canceled')"><i class="bi bi-x-circle"></i> Tolak</a></li>
+                        <?php elseif ($ro['status'] === 'processing'): ?>
+                        <li><a class="dropdown-item" href="#" onclick="updateOrderStatus(<?= $ro['id'] ?>, 'ready')"><i class="bi bi-box-seam text-primary"></i> Siap</a></li>
+                        <?php elseif ($ro['status'] === 'ready'): ?>
+                        <li><a class="dropdown-item" href="#" onclick="updateOrderStatus(<?= $ro['id'] ?>, 'completed')"><i class="bi bi-check-circle text-success"></i> Selesai</a></li>
+                        <?php endif; ?>
+                    </ul>
+                </div>
+                <?php else: ?>
+                <span class="text-muted small">-</span>
+                <?php endif; ?>
+            </td>
         </tr>
         <?php endforeach; ?>
         <?php if (empty($recentOrders)): ?>
-        <tr><td colspan="8" class="text-center text-muted">Belum ada pesanan</td></tr>
+        <tr><td colspan="9" class="text-center text-muted">Belum ada pesanan</td></tr>
         <?php endif; ?>
         </tbody>
     </table>
@@ -424,6 +462,33 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 });
+</script>
+<script>
+function updateOrderStatus(orderId, newStatus) {
+    if (!confirm('Update status pesanan ini ke "' + newStatus + '"?')) return;
+    
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.style.display = 'none';
+    
+    const orderInput = document.createElement('input');
+    orderInput.name = 'order_id';
+    orderInput.value = orderId;
+    form.appendChild(orderInput);
+    
+    const statusInput = document.createElement('input');
+    statusInput.name = 'new_status';
+    statusInput.value = newStatus;
+    form.appendChild(statusInput);
+    
+    const actionInput = document.createElement('input');
+    actionInput.name = 'action';
+    actionInput.value = 'update_order_status';
+    form.appendChild(actionInput);
+    
+    document.body.appendChild(form);
+    form.submit();
+}
 </script>
 
 <?php include __DIR__ . '/../includes/footer.php'; ?>

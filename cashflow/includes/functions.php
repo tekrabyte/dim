@@ -84,3 +84,45 @@ function uploadImage($file) {
     }
     return null;
 }
+
+function uploadPaymentProof($file) {
+    if (!$file || $file['error'] !== UPLOAD_ERR_OK) return null;
+    $allowedTypes = ['image/jpeg', 'image/png', 'image/jpg', 'application/pdf'];
+    $maxSize = 5 * 1024 * 1024; // 5MB
+    
+    if (!in_array($file['type'], $allowedTypes) || $file['size'] > $maxSize) return null;
+    
+    $ext = pathinfo($file['name'], PATHINFO_EXTENSION);
+    $filename = 'proof_' . uniqid() . '.' . $ext;
+    $uploadDir = __DIR__ . '/../uploads/payment_proofs/';
+    if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
+    $dest = $uploadDir . $filename;
+    
+    if (move_uploaded_file($file['tmp_name'], $dest)) {
+        return '/uploads/payment_proofs/' . $filename;
+    }
+    return null;
+}
+
+function logCashflow($db, $action, $description, $amount = 0, $outletId = null, $txId = null, $orderId = null) {
+    $userId = $_SESSION['user_id'] ?? null;
+    $db->prepare("INSERT INTO cashflow_logs (transaction_id, order_id, action, description, amount, outlet_id, user_id) VALUES (?,?,?,?,?,?,?)")
+       ->execute([$txId, $orderId, $action, $description, $amount, $outletId, $userId]);
+}
+
+function autoCreateCashflow($db, $orderId, $orderNum, $total, $outletId, $paymentMethodId, $userId) {
+    $pmInfo = $db->prepare("SELECT name, fee_type, fee_value FROM payment_methods WHERE id=?");
+    $pmInfo->execute([$paymentMethodId]);
+    $pm = $pmInfo->fetch();
+    $pmName = $pm['name'] ?? 'POS';
+    $feeAmount = 0;
+    if ($pm) {
+        if ($pm['fee_type'] === 'percentage') $feeAmount = $total * $pm['fee_value'] / 100;
+        elseif ($pm['fee_type'] === 'flat') $feeAmount = $pm['fee_value'];
+    }
+    $db->prepare("INSERT INTO transactions (title, type, amount, fee_amount, category_id, payment_method_id, outlet_id, description, transaction_date, transaction_time, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+       ->execute(["POS: $orderNum", 'income', $total, $feeAmount, 1, $paymentMethodId, $outletId, "Auto dari order $orderNum via $pmName", date('Y-m-d'), date('H:i:s'), $userId]);
+    $txId = $db->lastInsertId();
+    logCashflow($db, 'pos_auto', "POS order $orderNum - $pmName", $total, $outletId, $txId, $orderId);
+    return $txId;
+}

@@ -1,16 +1,40 @@
 <?php
 $pageTitle = 'Table Management';
 $db = getDB();
+require_once __DIR__ . '/../lib/qrcode_helper.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     if ($action === 'add') {
-        $db->prepare("INSERT INTO `tables` (table_number, capacity, area, outlet_id) VALUES (?,?,?,?)")
-           ->execute([trim($_POST['table_number']), (int)$_POST['capacity'], trim($_POST['area']), (int)$_POST['outlet_id']]);
-        flash('Meja ditambahkan!');
+        $qrToken = generateTableQRToken();
+        $db->prepare("INSERT INTO `tables` (table_number, capacity, area, outlet_id, qr_token) VALUES (?,?,?,?,?)")
+           ->execute([trim($_POST['table_number']), (int)$_POST['capacity'], trim($_POST['area']), (int)$_POST['outlet_id'], $qrToken]);
+        $tableId = $db->lastInsertId();
+        
+        // Generate QR Code
+        $tableNum = trim($_POST['table_number']);
+        $qrData = (isset($_SERVER['HTTPS']) ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'localhost:3000') . '/?p=dinein&table=' . $qrToken;
+        $qrFilename = 'table_' . $tableId . '_' . time() . '.png';
+        generateAndSaveQRCode($qrData, $qrFilename);
+        
+        flash('Meja ditambahkan & QR Code dibuat!');
     } elseif ($action === 'edit') {
-        $db->prepare("UPDATE `tables` SET table_number=?, capacity=?, area=?, outlet_id=?, status=? WHERE id=?")
-           ->execute([trim($_POST['table_number']), (int)$_POST['capacity'], trim($_POST['area']), (int)$_POST['outlet_id'], $_POST['status'], (int)$_POST['id']]);
+        $tableId = (int)$_POST['id'];
+        $existing = $db->prepare("SELECT qr_token FROM `tables` WHERE id=?");
+        $existing->execute([$tableId]);
+        $old = $existing->fetch();
+        
+        $qrToken = $old['qr_token'] ?? generateTableQRToken();
+        $db->prepare("UPDATE `tables` SET table_number=?, capacity=?, area=?, outlet_id=?, status=?, qr_token=? WHERE id=?")
+           ->execute([trim($_POST['table_number']), (int)$_POST['capacity'], trim($_POST['area']), (int)$_POST['outlet_id'], $_POST['status'], $qrToken, $tableId]);
+        
+        // Regenerate QR if needed
+        if (!$old['qr_token']) {
+            $qrData = (isset($_SERVER['HTTPS']) ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'localhost:3000') . '/?p=dinein&table=' . $qrToken;
+            $qrFilename = 'table_' . $tableId . '_' . time() . '.png';
+            generateAndSaveQRCode($qrData, $qrFilename);
+        }
+        
         flash('Meja diupdate!');
     } elseif ($action === 'delete') {
         $db->prepare("DELETE FROM `tables` WHERE id=?")->execute([(int)$_POST['id']]);
@@ -50,6 +74,9 @@ foreach ($tables as $t) { $grouped[$t['outlet_name'] ?? 'Unknown'][] = $t; }
         <span class="badge mt-1 <?= $t['status']==='available' ? 'bg-success' : ($t['status']==='occupied' ? 'bg-danger' : 'bg-warning') ?>">
             <?= ucfirst($t['status']) ?>
         </span>
+        <?php if($t['qr_token']): ?>
+        <div class="mt-2"><a href="?p=dinein&table=<?= $t['qr_token'] ?>" class="btn btn-sm btn-outline-info" target="_blank" title="Test QR"><i class="bi bi-qr-code"></i></a></div>
+        <?php endif; ?>
         <div class="mt-2">
             <div class="btn-group btn-group-sm">
                 <form method="post" class="d-inline"><input type="hidden" name="action" value="status"><input type="hidden" name="id" value="<?= $t['id'] ?>"><input type="hidden" name="status" value="available"><button class="btn btn-outline-success btn-sm" title="Available"><i class="bi bi-check"></i></button></form>
