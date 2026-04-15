@@ -13,51 +13,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
     header('Location: ?p=inventory' . ($outletId ? '&outlet=' . $outletId : '')); exit;
 }
 
-// Handle stock transfer
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'transfer_stock') {
-    $productId = (int)$_POST['product_id'];
+// Handle stock transfer (bulk)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'transfer_stock_bulk') {
     $fromOutlet = (int)$_POST['from_outlet'];
     $toOutlet = (int)$_POST['to_outlet'];
-    $qty = (int)$_POST['quantity'];
-    $notes = trim($_POST['notes'] ?? '');
+    $productIds = $_POST['product_ids'] ?? [];
+    $notes = trim($_POST['notes'] ?? 'Bulk transfer');
     
     if ($fromOutlet === $toOutlet) {
         flash('Outlet asal dan tujuan tidak boleh sama!', 'error');
         header('Location: ?p=inventory'); exit;
     }
     
-    if ($qty <= 0) {
-        flash('Jumlah transfer harus lebih dari 0!', 'error');
-        header('Location: ?p=inventory'); exit;
-    }
-    
-    // Check stock availability
-    $checkStock = $db->prepare("SELECT stock FROM product_stock WHERE product_id=? AND outlet_id=?");
-    $checkStock->execute([$productId, $fromOutlet]);
-    $currentStock = (int)($checkStock->fetchColumn() ?? 0);
-    
-    if ($currentStock < $qty) {
-        flash('Stok tidak cukup untuk transfer!', 'error');
+    if (empty($productIds)) {
+        flash('Pilih minimal 1 produk untuk ditransfer!', 'error');
         header('Location: ?p=inventory'); exit;
     }
     
     $db->beginTransaction();
+    $transferredCount = 0;
+    $errors = [];
+    
     try {
-        // Deduct from source
-        $db->prepare("UPDATE product_stock SET stock = stock - ? WHERE product_id=? AND outlet_id=?")
-           ->execute([$qty, $productId, $fromOutlet]);
-        
-        // Add to destination
-        $db->prepare("INSERT INTO product_stock (product_id, outlet_id, stock) VALUES (?,?,?) ON DUPLICATE KEY UPDATE stock = stock + ?")
-           ->execute([$productId, $toOutlet, $qty, $qty]);
-        
-        // Log transfer
-        $userId = $_SESSION['user_id'] ?? null;
-        $db->prepare("INSERT INTO inventory_transfers (product_id, from_outlet_id, to_outlet_id, quantity, notes, transferred_by) VALUES (?,?,?,?,?,?)")
-           ->execute([$productId, $fromOutlet, $toOutlet, $qty, $notes, $userId]);
+        foreach ($productIds as $productId) {
+            $productId = (int)$productId;
+            $qty = (int)($_POST["qty_$productId"] ?? 0);
+            
+            if ($qty <= 0) continue;
+            
+            // Check stock availability
+            $checkStock = $db->prepare("SELECT stock FROM product_stock WHERE product_id=? AND outlet_id=?");
+            $checkStock->execute([$productId, $fromOutlet]);
+            $currentStock = (int)($checkStock->fetchColumn() ?? 0);
+            
+            if ($currentStock < $qty) {
+                $errors[] = "Produk ID $productId: Stok tidak cukup ($currentStock < $qty)";
+                continue;
+            }
+            
+            // Deduct from source
+            $db->prepare("UPDATE product_stock SET stock = stock - ? WHERE product_id=? AND outlet_id=?")
+               ->execute([$qty, $productId, $fromOutlet]);
+            
+            // Add to destination
+            $db->prepare("INSERT INTO product_stock (product_id, outlet_id, stock) VALUES (?,?,?) ON DUPLICATE KEY UPDATE stock = stock + ?")
+               ->execute([$productId, $toOutlet, $qty, $qty]);
+            
+            // Log transfer
+            $userId = $_SESSION['user_id'] ?? null;
+            $db->prepare("INSERT INTO inventory_transfers (product_id, from_outlet_id, to_outlet_id, quantity, notes, transferred_by) VALUES (?,?,?,?,?,?)")
+               ->execute([$productId, $fromOutlet, $toOutlet, $qty, $notes, $userId]);
+            
+            $transferredCount++;
+        }
         
         $db->commit();
-        flash('Transfer stok berhasil!');
+        
+        if ($transferredCount > 0) {
+            flash("Berhasil transfer $transferredCount produk!" . (!empty($errors) ? " (Beberapa gagal: " . implode(', ', $errors) . ")" : ''));
+        } else {
+            flash('Tidak ada produk yang ditransfer!', 'error');
+        }
     } catch (Exception $e) {
         $db->rollBack();
         flash('Gagal transfer: ' . $e->getMessage(), 'error');
@@ -152,68 +168,54 @@ include __DIR__ . '/../includes/sidebar.php';
 
 <!-- Transfer Stock Modal -->
 <div class="modal fade" id="transferModal" tabindex="-1">
-<div class="modal-dialog modal-dialog-centered modal-lg">
+<div class="modal-dialog modal-dialog-centered modal-xl">
 <div class="modal-content">
 <form method="post">
-<input type="hidden" name="action" value="transfer_stock">
-<input type="hidden" name="product_id" id="selectedProductId">
+<input type="hidden" name="action" value="transfer_stock_bulk">
 <div class="modal-header bg-danger text-white">
-    <h5 class="modal-title"><i class="bi bi-arrow-left-right me-2"></i>Transfer Stok Antar Outlet</h5>
+    <h5 class="modal-title"><i class="bi bi-arrow-left-right me-2"></i>Transfer Stok Antar Outlet (Bulk)</h5>
     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
 </div>
 <div class="modal-body">
-    <!-- Step 1: Select From Outlet -->
-    <div class="mb-3">
-        <label class="form-label fw-semibold">1. Pilih Outlet Asal <span class="text-danger">*</span></label>
-        <select name="from_outlet" id="fromOutlet" class="form-select form-select-lg" required onchange="loadOutletProducts()">
-            <option value="">-- Pilih Outlet yang akan ditransfer stoknya --</option>
-            <?php foreach ($outlets as $o): ?>
-            <option value="<?= $o['id'] ?>"><?= sanitize($o['name']) ?></option>
-            <?php endforeach; ?>
-        </select>
+    <div class="row">
+        <!-- Step 1: Select Outlets -->
+        <div class="col-md-6 mb-3">
+            <label class="form-label fw-semibold">1. Dari Outlet <span class="text-danger">*</span></label>
+            <select name="from_outlet" id="fromOutlet" class="form-select form-select-lg" required onchange="loadOutletProducts()">
+                <option value="">Pilih Outlet Asal</option>
+                <?php foreach ($outlets as $o): ?>
+                <option value="<?= $o['id'] ?>"><?= sanitize($o['name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label class="form-label fw-semibold">2. Ke Outlet <span class="text-danger">*</span></label>
+            <select name="to_outlet" id="toOutlet" class="form-select form-select-lg" required>
+                <option value="">Pilih Outlet Tujuan</option>
+                <?php foreach ($outlets as $o): ?>
+                <option value="<?= $o['id'] ?>"><?= sanitize($o['name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
     </div>
     
-    <!-- Step 2: Product List with Stock (Hidden until outlet selected) -->
+    <!-- Step 2: Product List with Stock -->
     <div id="productListSection" style="display:none;">
-        <label class="form-label fw-semibold">2. Pilih Produk & Lihat Stok <span class="text-danger">*</span></label>
-        <div id="productList" class="border rounded p-2" style="max-height:300px;overflow-y:auto;background:#f8f9fa;">
-            <p class="text-muted text-center">Pilih outlet terlebih dahulu...</p>
+        <label class="form-label fw-semibold mb-2">3. Pilih Produk & Masukkan Jumlah Transfer <span class="text-danger">*</span></label>
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle me-2"></i>
+            <strong>Bulk Transfer:</strong> Centang produk yang ingin ditransfer, masukkan jumlah, lalu klik Transfer Stok.
         </div>
-    </div>
-    
-    <!-- Step 3: Transfer Details (Hidden until product selected) -->
-    <div id="transferDetailsSection" style="display:none;">
-        <hr class="my-3">
-        <div class="alert alert-info mb-3">
-            <strong id="selectedProductName"></strong><br>
-            <small>Stok tersedia: <span id="availableStock" class="fw-bold"></span></small>
-        </div>
-        
-        <div class="row">
-            <div class="col-md-6 mb-3">
-                <label class="form-label fw-semibold">3. Ke Outlet Tujuan <span class="text-danger">*</span></label>
-                <select name="to_outlet" id="toOutlet" class="form-select" required>
-                    <option value="">Pilih Outlet Tujuan</option>
-                    <?php foreach ($outlets as $o): ?>
-                    <option value="<?= $o['id'] ?>"><?= sanitize($o['name']) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="col-md-6 mb-3">
-                <label class="form-label fw-semibold">4. Jumlah Transfer <span class="text-danger">*</span></label>
-                <input type="number" name="quantity" id="transferQty" class="form-control" min="1" required placeholder="Masukkan jumlah">
-            </div>
-        </div>
-        
-        <div class="mb-3">
-            <label class="form-label">Catatan (Opsional)</label>
-            <textarea name="notes" class="form-control" rows="2" placeholder="Catatan transfer..."></textarea>
+        <div id="productList" class="border rounded" style="max-height:400px;overflow-y:auto;background:#fff;">
+            <p class="text-muted text-center p-3">Pilih outlet terlebih dahulu...</p>
         </div>
     </div>
 </div>
 <div class="modal-footer">
     <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
-    <button type="submit" class="btn btn-danger" id="submitTransferBtn" disabled><i class="bi bi-arrow-left-right me-1"></i>Transfer Stok</button>
+    <button type="submit" class="btn btn-danger btn-lg" id="submitTransferBtn" disabled>
+        <i class="bi bi-arrow-left-right me-2"></i>Transfer Stok <span id="selectedCount"></span>
+    </button>
 </div>
 </form>
 </div>
@@ -227,11 +229,9 @@ function loadOutletProducts() {
     const outletId = document.getElementById('fromOutlet').value;
     const productListSection = document.getElementById('productListSection');
     const productList = document.getElementById('productList');
-    const transferDetailsSection = document.getElementById('transferDetailsSection');
     
-    // Reset
-    transferDetailsSection.style.display = 'none';
     document.getElementById('submitTransferBtn').disabled = true;
+    document.getElementById('selectedCount').textContent = '';
     
     if (!outletId) {
         productListSection.style.display = 'none';
@@ -239,7 +239,7 @@ function loadOutletProducts() {
     }
     
     productListSection.style.display = 'block';
-    productList.innerHTML = '<p class="text-center text-muted">Loading...</p>';
+    productList.innerHTML = '<p class="text-center text-muted p-3"><span class="spinner-border spinner-border-sm me-2"></span>Loading produk...</p>';
     
     fetch(`?api=get_outlet_products&outlet_id=${outletId}`)
         .then(r => r.json())
@@ -247,58 +247,143 @@ function loadOutletProducts() {
             productsData = data.products || [];
             
             if (productsData.length === 0) {
-                productList.innerHTML = '<p class="text-center text-muted">Tidak ada produk dengan stok di outlet ini</p>';
+                productList.innerHTML = '<p class="text-center text-muted p-3">Tidak ada produk dengan stok di outlet ini</p>';
                 return;
             }
             
-            let html = '<div class="list-group list-group-flush">';
+            let html = '<table class="table table-hover mb-0">';
+            html += '<thead class="table-light sticky-top"><tr>';
+            html += '<th width="40"><input type="checkbox" id="selectAll" onchange="toggleSelectAll(this)"></th>';
+            html += '<th>Produk</th><th width="100" class="text-center">Stok</th><th width="150">Jumlah Transfer</th></tr></thead>';
+            html += '<tbody>';
+            
             productsData.forEach(p => {
-                const stockBadge = p.stock > 10 ? 'bg-success' : (p.stock > 0 ? 'bg-warning text-dark' : 'bg-danger');
-                html += `
-                    <div class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" 
-                         style="cursor:pointer;" 
-                         onclick="selectProduct(${p.id}, '${p.name.replace(/'/g, "\\'")}', ${p.stock})"
-                         ${p.stock === 0 ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : ''}>
-                        <div>
-                            <strong>${p.name}</strong>
-                            <br><small class="text-muted">SKU: ${p.sku || '-'} | Kategori: ${p.category || '-'}</small>
-                        </div>
-                        <span class="badge ${stockBadge} rounded-pill">${p.stock} unit</span>
-                    </div>
-                `;
+                const stockBadge = p.stock > 10 ? 'bg-success' : (p.stock > 0 ? 'bg-warning text-dark' : 'bg-secondary');
+                const disabled = p.stock === 0;
+                
+                html += `<tr class="${disabled ? 'table-secondary' : ''}">`;
+                html += `<td><input type="checkbox" class="product-check" data-product-id="${p.id}" data-stock="${p.stock}" onchange="updateSelectedCount()" ${disabled ? 'disabled' : ''}></td>`;
+                html += `<td>
+                    <strong>${p.name}</strong>
+                    <br><small class="text-muted">SKU: ${p.sku || '-'} | ${p.category || '-'}</small>
+                </td>`;
+                html += `<td class="text-center"><span class="badge ${stockBadge} rounded-pill">${p.stock}</span></td>`;
+                html += `<td>
+                    <input type="number" 
+                           name="qty_${p.id}" 
+                           class="form-control form-control-sm qty-input" 
+                           min="1" 
+                           max="${p.stock}" 
+                           placeholder="0"
+                           ${disabled ? 'disabled' : ''}
+                           onchange="autoCheckProduct(${p.id})">
+                    <input type="hidden" name="product_ids[]" value="${p.id}" disabled class="product-id-${p.id}">
+                </td>`;
+                html += '</tr>';
             });
-            html += '</div>';
+            
+            html += '</tbody></table>';
             productList.innerHTML = html;
         })
         .catch(err => {
-            productList.innerHTML = '<p class="text-center text-danger">Error loading products</p>';
+            productList.innerHTML = '<p class="text-center text-danger p-3">Error loading products</p>';
             console.error(err);
         });
 }
 
-function selectProduct(productId, productName, stock) {
-    if (stock === 0) return;
-    
-    document.getElementById('selectedProductId').value = productId;
-    document.getElementById('selectedProductName').textContent = productName;
-    document.getElementById('availableStock').textContent = stock + ' unit';
-    document.getElementById('transferQty').max = stock;
-    document.getElementById('transferQty').value = '';
-    document.getElementById('toOutlet').value = '';
-    
-    document.getElementById('transferDetailsSection').style.display = 'block';
-    document.getElementById('submitTransferBtn').disabled = false;
-    
-    // Scroll to details
-    document.getElementById('transferDetailsSection').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+function toggleSelectAll(checkbox) {
+    const checkboxes = document.querySelectorAll('.product-check:not(:disabled)');
+    checkboxes.forEach(cb => {
+        cb.checked = checkbox.checked;
+    });
+    updateSelectedCount();
 }
+
+function autoCheckProduct(productId) {
+    const qtyInput = document.querySelector(`input[name="qty_${productId}"]`);
+    const checkbox = document.querySelector(`.product-check[data-product-id="${productId}"]`);
+    
+    if (qtyInput && checkbox && parseInt(qtyInput.value) > 0) {
+        checkbox.checked = true;
+        updateSelectedCount();
+    }
+}
+
+function updateSelectedCount() {
+    const checkedBoxes = document.querySelectorAll('.product-check:checked');
+    const count = checkedBoxes.length;
+    const submitBtn = document.getElementById('submitTransferBtn');
+    const countSpan = document.getElementById('selectedCount');
+    
+    if (count > 0) {
+        submitBtn.disabled = false;
+        countSpan.textContent = `(${count} produk)`;
+        
+        // Enable/disable hidden inputs based on checkbox
+        checkedBoxes.forEach(cb => {
+            const productId = cb.dataset.productId;
+            const hiddenInput = document.querySelector(`.product-id-${productId}`);
+            if (hiddenInput) hiddenInput.disabled = false;
+        });
+        
+        // Disable unchecked products
+        const uncheckedBoxes = document.querySelectorAll('.product-check:not(:checked)');
+        uncheckedBoxes.forEach(cb => {
+            const productId = cb.dataset.productId;
+            const hiddenInput = document.querySelector(`.product-id-${productId}`);
+            if (hiddenInput) hiddenInput.disabled = true;
+        });
+    } else {
+        submitBtn.disabled = true;
+        countSpan.textContent = '';
+    }
+}
+
+// Validate before submit
+document.querySelector('#transferModal form').addEventListener('submit', function(e) {
+    const fromOutlet = document.getElementById('fromOutlet').value;
+    const toOutlet = document.getElementById('toOutlet').value;
+    
+    if (fromOutlet === toOutlet) {
+        e.preventDefault();
+        alert('Outlet asal dan tujuan tidak boleh sama!');
+        return false;
+    }
+    
+    const checkedBoxes = document.querySelectorAll('.product-check:checked');
+    let hasError = false;
+    
+    checkedBoxes.forEach(cb => {
+        const productId = cb.dataset.productId;
+        const qtyInput = document.querySelector(`input[name="qty_${productId}"]`);
+        const stock = parseInt(cb.dataset.stock);
+        const qty = parseInt(qtyInput.value || 0);
+        
+        if (qty <= 0) {
+            hasError = true;
+            qtyInput.classList.add('is-invalid');
+        } else if (qty > stock) {
+            hasError = true;
+            qtyInput.classList.add('is-invalid');
+            alert(`Stok ${productId} tidak cukup! Tersedia: ${stock}`);
+        } else {
+            qtyInput.classList.remove('is-invalid');
+        }
+    });
+    
+    if (hasError) {
+        e.preventDefault();
+        return false;
+    }
+});
 
 // Reset modal on close
 document.getElementById('transferModal').addEventListener('hidden.bs.modal', function () {
     document.getElementById('fromOutlet').value = '';
+    document.getElementById('toOutlet').value = '';
     document.getElementById('productListSection').style.display = 'none';
-    document.getElementById('transferDetailsSection').style.display = 'none';
     document.getElementById('submitTransferBtn').disabled = true;
+    document.getElementById('selectedCount').textContent = '';
 });
 </script>
 
