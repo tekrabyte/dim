@@ -1,124 +1,174 @@
 {
-  "brand": {
-    "name": "Cashflow Qyudimsum",
-    "theme": "Spicy Red & Crisp White",
-    "identity": "Modern, appetizing, and efficient financial management for a dimsum business.",
-    "language": "id-ID"
+  "project_overview": {
+    "theme": "light",
+    "archetype": "Functional Utility (WhatsApp-Inspired)",
+    "stack": "Native PHP 8.2, MariaDB, Vanilla JS, Bootstrap 5, Custom CSS",
+    "core_directive": "Clean, simple, compact, and highly responsive UI mirroring WhatsApp's layout efficiency and density. Strict separation of Kiosk and Dine-in flows."
   },
-  "tech_stack": {
-    "backend": "PHP Native (No Frameworks)",
-    "database": "MySQL",
-    "frontend_framework": "Bootstrap 5.3 (CDN)",
-    "icons": "Bootstrap Icons 1.11 (CDN)",
-    "charts": "Chart.js 4.4 (CDN)",
-    "fonts": "Google Fonts (Plus Jakarta Sans)"
-  },
-  "colors": {
+  "color_palette": {
     "primary": "#B91C1C",
     "primary_hover": "#991B1B",
-    "secondary": "#64748B",
-    "success": "#10B981",
-    "danger": "#EF4444",
-    "warning": "#F59E0B",
-    "info": "#3B82F6",
-    "dark": "#1E293B",
-    "light": "#F8FAFC",
-    "background": "#F1F5F9",
-    "surface": "#FFFFFF",
-    "border": "#E2E8F0",
-    "sidebar_gradient": "linear-gradient(180deg, #991B1B 0%, #7F1D1D 100%)"
+    "background_main": "#F0F2F5",
+    "background_card": "#FFFFFF",
+    "background_overlay": "rgba(11, 20, 26, 0.4)",
+    "text_dark": "#111B21",
+    "text_gray": "#667781",
+    "border_color": "#E9EDEF",
+    "success": "#25D366",
+    "danger": "#EA0038"
   },
   "typography": {
-    "font_family": "'Plus Jakarta Sans', sans-serif",
-    "headings": {
-      "weight": "700",
-      "color": "#1E293B"
+    "font_family": "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    "scale": {
+      "h1": "1.25rem",
+      "h2": "1.1rem",
+      "body": "0.9rem",
+      "small": "0.75rem",
+      "button": "0.85rem",
+      "caption": "0.7rem"
     },
-    "body": {
-      "weight": "400",
-      "color": "#475569"
-    },
-    "monospace": "'JetBrains Mono', monospace"
-  },
-  "layout": {
-    "container": "container-fluid",
-    "spacing": {
-      "section_gap": "mb-4",
-      "card_padding": "p-4"
-    },
-    "sidebar_width": "250px",
-    "z_index": {
-      "sidebar": 1000,
-      "navbar": 900
+    "bootstrap_css_overrides": {
+      ".fs-5": "font-size: 1.1rem !important;",
+      ".fs-6": "font-size: 0.9rem !important;",
+      ".fs-7": "font-size: 0.75rem !important;",
+      ".fs-8": "font-size: 0.7rem !important;",
+      ".fw-semibold": "font-weight: 600 !important;"
     }
   },
-  "components": {
-    "card": {
-      "classes": "card border-0 shadow-sm rounded-4",
-      "header_classes": "card-header bg-white border-0 pt-4 pb-0 fw-bold fs-5"
+  "spacing_system": {
+    "density": "Compact (Minimal whitespace to maximize data density)",
+    "padding": "p-2 (0.5rem), p-3 (0.75rem/1rem)",
+    "margin": "m-0, mb-2 (0.5rem)",
+    "gap": "gap-2 (0.5rem)",
+    "border_radius": "rounded-3 (8px), rounded-4 (12px), rounded-pill"
+  },
+  "layout_structure": {
+    "general": {
+      "body": "bg-light (customized to #F0F2F5)",
+      "container": "container-fluid p-0",
+      "desktop_constraint": "On desktop, restrict max-width to 480px and center it (mx-auto, border-start, border-end, shadow-sm) to create a 'WhatsApp Web/Mobile Hybrid' experience, preventing UI stretching."
     },
-    "button": {
-      "primary": "btn btn-danger",
-      "secondary": "btn btn-outline-secondary",
-      "success": "btn btn-success text-white",
-      "icon_only": "btn btn-light rounded-circle p-2"
+    "header": {
+      "height": "56px",
+      "classes": "fixed-top d-flex align-items-center justify-content-between px-3 bg-white border-bottom shadow-sm",
+      "z_index": "1030",
+      "elements": "Brand logo/title, Cart icon with badge, User profile/Outlet indicator."
     },
-    "table": {
-      "classes": "table table-hover align-middle",
-      "header_classes": "table-light fw-semibold text-secondary"
+    "main_content": {
+      "classes": "pt-5 pb-5 mt-3 mb-5",
+      "description": "Padding top to clear header, padding bottom to clear Gojek-style floating cart."
     },
-    "input": {
-      "classes": "form-control shadow-none border-secondary-subtle focus-ring focus-ring-danger",
-      "label_classes": "form-label fw-medium text-secondary small"
-    },
-    "modal": {
-      "classes": "modal-dialog-centered",
-      "content_classes": "rounded-4 border-0 shadow-lg"
+    "floating_cart": {
+      "classes": "fixed-bottom p-3 bg-transparent pointer-events-none",
+      "z_index": "1030",
+      "inner_button": "d-flex justify-content-between align-items-center bg-danger text-white rounded-pill px-4 py-2 w-100 shadow-lg pointer-events-auto",
+      "description": "Gojek-style floating bar. Rests above the screen bottom, does not hide under mobile keyboards."
     }
   },
-  "assets": {
-    "cdn_links": {
-      "bootstrap_css": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css",
-      "bootstrap_js": "https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js",
-      "bootstrap_icons": "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css",
-      "chart_js": "https://cdn.jsdelivr.net/npm/chart.js",
-      "google_fonts": "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+  "component_designs": {
+    "product_list": {
+      "style": "WhatsApp Chat List Structure (List view is prioritized over grid for compactness)",
+      "container": "d-flex align-items-center p-2 border-bottom bg-white",
+      "image": "rounded width: 64px, height: 64px, object-fit: cover, flex-shrink-0",
+      "details": "flex-grow-1 px-3 d-flex flex-column justify-content-center",
+      "title": "fs-6 fw-semibold text-dark m-0 lh-sm text-truncate",
+      "description": "fs-8 text-gray m-0 text-truncate max-width-75",
+      "price": "fs-7 text-danger fw-bold m-0 pt-1",
+      "action": "btn btn-sm btn-outline-danger rounded-pill px-3 py-1 fs-8 fw-semibold ms-auto flex-shrink-0"
     },
-    "images": {
-      "login_bg": "https://images.pexels.com/photos/7745368/pexels-photo-7745368.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
-      "dashboard_hero": "https://images.pexels.com/photos/8093955/pexels-photo-8093955.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
-      "logo_placeholder": "https://via.placeholder.com/150x50/B91C1C/FFFFFF?text=QyuDimsum"
+    "category_filter": {
+      "style": "Horizontal scrollable pills (Sticky below header)",
+      "container": "d-flex overflow-auto py-2 px-3 bg-white border-bottom gap-2 sticky-top",
+      "style_override": "top: 56px; z-index: 1020; scrollbar-width: none;",
+      "item": "btn btn-sm rounded-pill px-3 py-1 fs-8 text-nowrap",
+      "active": "btn-danger fw-semibold",
+      "inactive": "btn-outline-secondary text-gray border-gray"
+    },
+    "search_bar": {
+      "container": "p-2 bg-white",
+      "input": "form-control form-control-sm rounded-pill fs-7 px-3 bg-light border-0",
+      "icon": "bi bi-search text-gray position-absolute"
+    },
+    "modals": {
+      "style": "WhatsApp Style Bottom Sheet (Mobile) / Compact Modal (Desktop)",
+      "container": "modal-dialog modal-dialog-centered modal-dialog-scrollable align-items-end align-items-sm-center m-0 m-sm-auto",
+      "content": "modal-content border-0 shadow rounded-top-4 rounded-sm-4",
+      "header": "modal-header border-bottom p-3 bg-white rounded-top-4",
+      "title": "modal-title fs-6 fw-semibold",
+      "body": "modal-body p-3 bg-light fs-7",
+      "footer": "modal-footer border-top p-3 bg-white"
+    },
+    "forms": {
+      "input": "form-control form-control-sm fs-7 py-2",
+      "label": "form-label fs-8 fw-semibold text-gray mb-1 text-uppercase",
+      "upload_area": "border border-dashed rounded-3 p-3 text-center bg-white cursor-pointer"
     }
   },
-  "file_structure": {
-    "root": "/app",
-    "structure": [
-      "/app/index.php (Router/Login)",
-      "/app/dashboard.php",
-      "/app/transactions.php",
-      "/app/outlets.php",
-      "/app/products.php",
-      "/app/users.php",
-      "/app/logout.php",
-      "/app/db.php (Database Connection)",
-      "/app/includes/header.php (Navbar)",
-      "/app/includes/sidebar.php (Navigation)",
-      "/app/includes/footer.php",
-      "/app/actions/ (Form Processors - e.g., add_transaction.php)",
-      "/app/assets/css/style.css (Custom Styles)",
-      "/app/assets/js/script.js (Chart Logic, Custom JS)"
-    ]
+  "flow_separation": {
+    "kiosk": {
+      "name": "Kiosk (Self-Order)",
+      "flow_type": "Walk-in, Tablet/Terminal or Mobile web",
+      "table_assignment": "None",
+      "order_type": "User MUST select via Radio buttons or Toggle: 'Takeaway' OR 'Dine-in'.",
+      "confirmation_fields": [
+        "Order Type Toggle (Takeaway/Dine-in)",
+        "Customer Name",
+        "Customer Phone Number"
+      ],
+      "payment": "Pay at Cashier or Payment Gateway (No QRIS manual upload needed here)",
+      "testing_attributes": {
+        "toggle": "data-testid='kiosk-order-type-toggle'",
+        "submit": "data-testid='kiosk-submit-order'"
+      }
+    },
+    "dine_in": {
+      "name": "Dine-In (QR Table)",
+      "flow_type": "Customer scans QR code attached to table",
+      "table_assignment": "Auto-detected from QR token. Field MUST be Locked/Read-only (e.g., 'Table 12').",
+      "order_type": "Implicitly 'Dine-in'. Takeaway toggle is HIDDEN/DISABLED.",
+      "confirmation_fields": [
+        "Locked Table Number",
+        "Customer Name",
+        "Customer Phone Number",
+        "QRIS Payment Proof Upload (Max 5MB)"
+      ],
+      "payment": "Requires manual QRIS receipt upload before submission.",
+      "testing_attributes": {
+        "table_input": "data-testid='dine-in-table-number-locked'",
+        "qris_upload": "data-testid='dine-in-qris-upload'",
+        "submit": "data-testid='dine-in-submit-order'"
+      }
+    }
   },
-  "implementation_rules": [
-    "Use 'include' for header, sidebar, and footer to maintain DRY code.",
-    "Use PHP Sessions for authentication checks on every page.",
-    "Use PDO for all database interactions to prevent SQL injection.",
-    "Format currency using 'Rp ' + number_format($value, 0, ',', '.')",
-    "Translate all UI text to Indonesian (e.g., 'Dashboard' -> 'Dasbor', 'Logout' -> 'Keluar').",
-    "Ensure the sidebar is responsive (collapsible on mobile) using Bootstrap offcanvas or collapse.",
-    "Do NOT use 'composer' or 'npm'. All libraries must be loaded via CDN.",
-    "Use the 'Spicy Red' theme consistently but do not overuse it. Use it for Primary Actions and Active States.",
-    "For the 'Nota' (Receipt), create a print-friendly view using @media print CSS.",
-    "Ensure 'data-testid' attributes are added to inputs and buttons for testing."
+  "media_urls": [
+    {
+      "url": "https://images.unsplash.com/photo-1632898657999-ae6920976661?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzZ8MHwxfHNlYXJjaHwyfHxkZWxpY2lvdXMlMjBmYXN0JTIwZm9vZCUyMHJlc3RhdXJhbnR8ZW58MHx8fHwxNzc2MjQwMDQ1fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Product Image Placeholder 1 (Hamburger & Chips)",
+      "category": "product_image"
+    },
+    {
+      "url": "https://images.unsplash.com/photo-1632898657953-f41f81bfa892?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzZ8MHwxfHNlYXJjaHwxfHxkZWxpY2lvdXMlMjBmYXN0JTIwZm9vZCUyMHJlc3RhdXJhbnR8ZW58MHx8fHwxNzc2MjQwMDQ1fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Product Image Placeholder 2 (Sandwich & Chips)",
+      "category": "product_image"
+    },
+    {
+      "url": "https://images.unsplash.com/photo-1632898658030-ead731d252d4?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzZ8MHwxfHNlYXJjaHwzfHxkZWxpY2lvdXMlMjBmYXN0JTIwZm9vZCUyMHJlc3RhdXJhbnR8ZW58MHx8fHwxNzc2MjQwMDQ1fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Product Image Placeholder 3 (Sandwich & Drink)",
+      "category": "product_image"
+    },
+    {
+      "url": "https://images.unsplash.com/photo-1632898658005-af95f6fa589c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzZ8MHwxfHNlYXJjaHw0fHxkZWxpY2lvdXMlMjBmYXN0JTIwZm9vZCUyMHJlc3RhdXJhbnR8ZW58MHx8fHwxNzc2MjQwMDQ1fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Product Image Placeholder 4 (Hamburger)",
+      "category": "product_image"
+    }
+  ],
+  "instructions_to_main_agent": [
+    "Rebuild the UI strictly following these guidelines using Native PHP 8.2 and Bootstrap 5.",
+    "Do not use React, Vue, or Tailwind. Translate the provided specs into standard Bootstrap classes or custom CSS overrides where explicitly mentioned.",
+    "Completely isolate the Kiosk confirmation flow from the Dine-In confirmation flow. Do not use the same exact modal for both if it compromises clarity; render distinct PHP views/partials.",
+    "Enforce small typography: Do not exceed 0.9rem for body text.",
+    "Ensure the floating Gojek-style cart component is fixed to the bottom without being obscured by the mobile keyboard.",
+    "Desktop view MUST act like a mobile container (max-width: 480px, centered) to emulate WhatsApp Web's narrow focus pane for chat/lists.",
+    "Add all 'data-testid' attributes specifically to forms, toggles, and buttons for reliable end-to-end testing."
   ]
 }
